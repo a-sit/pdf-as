@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.common.utils;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
 import lombok.NonNull;
 import java.awt.AlphaComposite;
 import java.awt.Color;
@@ -163,7 +164,7 @@ public class ImageUtils {
 		try {
 			return getImageDimensions(is);
 		} catch (Throwable e) {
-			throw new PdfAsException("error.pdf.stamp.04", e);
+			throw new PdfAsException("error.pdf.stamp.04", nonFatalOrThrow(e));
 		} finally {
 			IOUtils.closeQuietly(is);
 		}
@@ -185,7 +186,7 @@ public class ImageUtils {
 				is = new ByteArrayInputStream(Base64.decodeBase64(imageValue));
 			} catch (Throwable e1) {
 				// Ignore value is not base 64!
-				logger.debug("Value is not base64: ", e1);
+				logger.debug("Value is not base64: ", nonFatalOrThrow(e1));
 				// rethrow e
 				throw e;
 			}
@@ -194,7 +195,7 @@ public class ImageUtils {
 				is = new ByteArrayInputStream(Base64.decodeBase64(imageValue));
 			} catch (Throwable e1) {
 				// Ignore value is not base 64!
-				logger.debug("Value is not base64: ", e1);
+				logger.debug("Value is not base64: ", nonFatalOrThrow(e1));
 				// rethrow e
 				throw e;
 			}
@@ -208,7 +209,7 @@ public class ImageUtils {
 		try {
 			return ImageIO.read(is);
 		} catch (Throwable e) {
-			throw new PdfAsException("error.pdf.stamp.04", e);
+			throw new PdfAsException("error.pdf.stamp.04", nonFatalOrThrow(e));
 		} finally {
 			IOUtils.closeQuietly(is);
 		}

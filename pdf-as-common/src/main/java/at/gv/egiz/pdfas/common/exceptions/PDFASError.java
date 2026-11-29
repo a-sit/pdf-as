@@ -42,8 +42,7 @@ public class PDFASError extends PdfAsException implements ErrorConstants {
 	}
 
 	public static @NonNull PDFASError wrap(long code, @NonNull Throwable cause) {
-		nonFatalOrThrow(cause);
-		return cause instanceof PDFASError error ? error : new PDFASError(code, cause);
+		return nonFatalOrThrow(cause) instanceof PDFASError error ? error : new PDFASError(code, cause);
 	}
 
 	@Override

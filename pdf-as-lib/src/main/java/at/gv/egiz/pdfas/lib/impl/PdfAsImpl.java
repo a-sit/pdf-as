@@ -27,6 +27,7 @@ import java.awt.Image;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -59,7 +60,6 @@ import at.gv.egiz.pdfas.lib.impl.backend.BackendLoader;
 import at.gv.egiz.pdfas.lib.impl.configuration.ConfigurationImpl;
 import at.gv.egiz.pdfas.lib.impl.preprocessor.PreProcessorLoader;
 import at.gv.egiz.pdfas.lib.impl.signing.IPdfSigner;
-import at.gv.egiz.pdfas.lib.impl.signing.PDFASSignatureExtractor;
 import at.gv.egiz.pdfas.lib.impl.status.OperationStatus;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 import at.gv.egiz.pdfas.lib.settings.Settings;
@@ -260,22 +260,17 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
 
     final IPdfSigner signer = status.getBackend().getPdfSigner();
 
-    final PDFASSignatureExtractor signatureDataExtractor = signer
-        .buildBlindSignaturInterface(certificate, pdfFilter, pdfSubFilter);
+    final IPdfSigner.SignatureData preparedSignature;
 
     try (val pdfObject = signer.buildPDFObject(status, request.originalDocument)) {
       signer.checkPDFPermissions(pdfObject);
-      signer.signPDF(pdfObject, requestedSignature, signatureDataExtractor);
+      preparedSignature = signer.signPDF(pdfObject, requestedSignature);
     } catch (final IOException e) {
       throw new PDFASError(ERROR_SIG_CREATION_FAILED, e);
     }
 
-    final byte[] signatureData = signatureDataExtractor.getSignatureData();
-    final int[] byteRangeArray = PDFUtils.extractSignatureByteRange(signatureData);
-    if ((byteRangeArray == null) || (byteRangeArray.length != 4)) {
-      throw new PDFASError(ERROR_PDF_PROCESSING_FAILED, "Invalid or no byte range in PDF (expected exactly 4 elements)");
-    }
-    final ByteRange byteRange = new ByteRange(byteRangeArray[0], byteRangeArray[1], byteRangeArray[2], byteRangeArray[3]);
+    final byte[] signatureData = preparedSignature.bytes();
+    final ByteRange byteRange = preparedSignature.byteRange();
     if (byteRange.firstOffset() != 0 || byteRange.firstLength() < 0 || byteRange.secondLength() < 0
         || (long) byteRange.secondOffset() - byteRange.firstLength() < 2
         || (long) byteRange.firstLength() + byteRange.secondLength() != signatureData.length
@@ -298,8 +293,6 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
     final ByteRange byteRange = request.getSignatureDataByteRange();
     final int offset = byteRange.firstLength() + 1;
 
-    final byte[] pdfSignature = status.getBackend().getPdfSigner()
-        .rewritePlainSignature(signatureValue);
     final VerifyResult verifyResult = SignatureUtils.verifySignature(
         signatureValue, request.getSignatureData());
     final RequestedSignature requestedSignature = request.getRequestedSignature();
@@ -312,12 +305,14 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
     }
 
     final int signatureEnd = byteRange.secondOffset() - 1;
-    if (pdfSignature.length > signatureEnd - offset) {
+    if (signatureValue.length > (signatureEnd - offset) / 2) {
       log.error("Signature returned from signer encodes to {} bytes (hex string), but we only allocated {} bytes.",
-          pdfSignature.length, signatureEnd - offset);
+          2L * signatureValue.length, signatureEnd - offset);
       throw new PDFASError(ERROR_PDF_PROCESSING_FAILED, "Signer returned a signature that is too large");
     }
 
+    final byte[] pdfSignature = HexFormat.of().withUpperCase().formatHex(signatureValue)
+        .getBytes(StandardCharsets.US_ASCII);
     final byte[] signedDocument = PDFUtils.restoreUnsignedDocument(request.getSignatureData(), byteRange);
     signedDocument[byteRange.firstLength()] = '<';
     Arrays.fill(signedDocument, offset, signatureEnd, (byte) '0');
@@ -404,7 +399,7 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
 
       status = new OperationStatus(parameter);
 
-      final IPdfSigner<?, ?> signer = status.getBackend().getPdfSigner();
+      final IPdfSigner<?> signer = status.getBackend().getPdfSigner();
 
       final RequestedSignature requestedSignature = new RequestedSignature(
           status, iaikCert, "", "");

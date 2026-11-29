@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.lib.impl.stamping;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
 import at.gv.egiz.pdfas.common.settings.SignatureProfileSettings;
 import at.gv.egiz.pdfas.common.utils.DNUtils;
 import at.gv.egiz.pdfas.common.utils.OgnlUtils;
@@ -82,7 +83,7 @@ public class CertificateResolver implements IResolver {
         try {
             iuiMap.put("pdfVersion", pdfObject.getPDFVersion());
         } catch(Throwable e) {
-        	logger.warn("Cannot determine pdfVersion: " + e.getMessage());
+            logger.warn("Cannot determine pdfVersion: {}", nonFatalOrThrow(e).getMessage());
         }
         this.ctx.put("iui", iuiMap);
     }

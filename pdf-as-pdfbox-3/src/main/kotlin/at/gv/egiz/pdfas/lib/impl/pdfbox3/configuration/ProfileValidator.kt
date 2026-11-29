@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.pdfbox3.configuration
 
+import at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow
 import at.gv.egiz.pdfas.common.exceptions.PdfAsSettingsValidationException
 import at.gv.egiz.pdfas.common.settings.ISettings
 import at.gv.egiz.pdfas.common.settings.SignatureProfileSettings
@@ -75,7 +76,7 @@ class ProfileValidator : ConfigurationValidator {
                         ?.let { defaultWidth -> PDFBOXStamper.Table(t, null, defaultWidth, pdfBoxObject) }
                 }
             } catch (e: Exception) {
-                logger.error("Suspect signature-profile configuration found.", e)
+                logger.error("Suspect signature-profile configuration found.", nonFatalOrThrow(e))
                 throw PdfAsSettingsValidationException("Configuration validation for profile $id failed.", e)
             }
         }

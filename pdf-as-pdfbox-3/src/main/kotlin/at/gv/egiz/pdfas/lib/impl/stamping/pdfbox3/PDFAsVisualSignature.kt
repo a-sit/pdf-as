@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.stamping.pdfbox3
 
+import at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants
 import at.gv.egiz.pdfas.common.exceptions.PDFASError
 import at.gv.egiz.pdfas.common.settings.ISettings
@@ -206,7 +207,7 @@ object PDFAsVisualSignature {
                 }.toByteArray(),
                 alternativeTableCaption)
         }} catch (e: Throwable) {
-            logger.warn("Failed to create visual signature block", e)
+            logger.warn("Failed to create visual signature block", nonFatalOrThrow(e))
             throw PDFASError(ErrorConstants.ERROR_PDF_PROCESSING_FAILED, "Failed to create visual signature block", e)
         }
     }

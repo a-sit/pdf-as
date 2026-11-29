@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.pdfbox3
 
+import at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException
 import at.gv.egiz.pdfas.common.settings.IProfileConstants
 import at.gv.egiz.pdfas.common.settings.ISettings
@@ -185,7 +186,7 @@ object Positioning {
             } ?: 0)
 
         } catch (e: Throwable) {
-            logger.warn("Could not determine page length, ignoring page content", e)
+            logger.warn("Could not determine page length, ignoring page content", nonFatalOrThrow(e))
             return 0
         }
     }

@@ -86,9 +86,9 @@ public class SignatureUtils implements ErrorConstants {
               }
               
             } catch (final Throwable e) {
-              nonFatalOrThrow(e);
+              final Throwable cause = nonFatalOrThrow(e);
               logger.error("Signature ERROR wrong encoding for ESSCertIDv2, misbehaving Signature Backend?");
-              throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, e);
+              throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, cause);
               
             }
           }
@@ -106,10 +106,10 @@ public class SignatureUtils implements ErrorConstants {
               throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG);
             }
           } catch (final Throwable e) {
-            nonFatalOrThrow(e);
+            final Throwable cause = nonFatalOrThrow(e);
             logger.error("Signature ERROR wrong encoding for ESSCertIDv2, misbehaving Signature Backend?");
 
-            throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, e);
+            throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, cause);
           }
         }
 

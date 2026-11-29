@@ -53,9 +53,7 @@ public class ErrorExtractor implements ErrorConstants {
 		while ((e instanceof CompletionException || e instanceof ExecutionException) && e.getCause() != null) {
 			e = e.getCause();
 		}
-		nonFatalOrThrow(e);
-
-		Throwable cur = e;
+		Throwable cur = nonFatalOrThrow(e);
 		PDFASError err = null;
 
 		// Search PDFASError

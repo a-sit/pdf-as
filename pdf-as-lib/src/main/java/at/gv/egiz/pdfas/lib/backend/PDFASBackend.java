@@ -7,7 +7,7 @@ import at.gv.egiz.pdfas.lib.impl.verify.VerifyBackend;
 public interface PDFASBackend {
 	public String getName();
 	public boolean usedAsDefault();
-	public IPdfSigner<?, ?> getPdfSigner();
+	public IPdfSigner<?> getPdfSigner();
 	public PlaceholderExtractor getPlaceholderExtractor();
 	public VerifyBackend getVerifier();
 }

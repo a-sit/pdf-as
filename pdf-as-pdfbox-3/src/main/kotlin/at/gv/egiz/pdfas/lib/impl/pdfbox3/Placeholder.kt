@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.pdfbox3
 
+import at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants
 import at.gv.egiz.pdfas.common.exceptions.PDFASError
 import at.gv.egiz.pdfas.common.exceptions.PDFIOException
@@ -130,7 +131,7 @@ object PDFBoxPlaceholderExtractor : PlaceholderExtractor {
                         }
                     }
                 } catch (e: Throwable) {
-                    throw PDFIOException("error.pdf.io.04", e)
+                    throw PDFIOException("error.pdf.io.04", nonFatalOrThrow(e))
                 }
             }
 

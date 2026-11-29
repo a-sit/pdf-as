@@ -23,30 +23,29 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.lib.impl.signing;
 
-import iaik.x509.X509Certificate;
+import lombok.NonNull;
 
 import java.awt.Image;
 import java.io.IOException;
 
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.impl.status.OperationStatus;
 import at.gv.egiz.pdfas.lib.impl.status.PDFObject;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 
-public interface IPdfSigner<PDFObjectT extends PDFObject, SignerT extends PDFASSignatureExtractor>  {
+public interface IPdfSigner<PDFObjectT extends PDFObject>  {
 
-	SignerT buildBlindSignaturInterface(X509Certificate certificate, String filter, String subfilter);
+	record SignatureData(byte @NonNull [] bytes, @NonNull ByteRange byteRange) {}
 
 	PDFObjectT buildPDFObject(OperationStatus operationStatus, byte[] documentData) throws IOException;
 
 	void checkPDFPermissions(PDFObjectT object) throws PdfAsException;
 	
-	void signPDF(PDFObjectT pdfObject, RequestedSignature requestedSignature,
-			SignerT signer) throws PdfAsException;
-	
-	byte[] rewritePlainSignature(byte[] plainSignature);
+	@NonNull SignatureData signPDF(@NonNull PDFObjectT pdfObject,
+			@NonNull RequestedSignature requestedSignature) throws PdfAsException;
 	
 	public Image generateVisibleSignaturePreview(SignParameter parameter,
 			java.security.cert.X509Certificate cert, int resolution, OperationStatus status, 

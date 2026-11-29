@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.lib.impl.verify;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
 import lombok.NonNull;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -91,7 +92,7 @@ public class VerifierDispatcher {
 				Class<?> cls = Class.forName(clsName);
 				filteredClasses.add(clsName);
 			} catch (Throwable e) {
-				logger.error("Cannot find Verifier class: " + clsName, e);
+				logger.error("Cannot find Verifier class: " + clsName, nonFatalOrThrow(e));
 			}
 		}
 
@@ -160,7 +161,7 @@ public class VerifierDispatcher {
 				}
 			}
 		} catch (Throwable e) {
-			logger.error("Failed to create Verifing dispatcher", e);
+			logger.error("Failed to create Verifing dispatcher", nonFatalOrThrow(e));
 		}
 
 	}

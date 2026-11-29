@@ -23,8 +23,8 @@
  ******************************************************************************/
 package at.gv.egiz.sl.util;
 
-import at.gv.egiz.pdfas.common.exceptions.PDFIOException;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.sl.schema.CreateCMSSignatureResponseType;
 import at.gv.egiz.sl.schema.InfoboxReadRequestType;
@@ -35,6 +35,6 @@ public interface ISLConnector {
 
 	public @NonNull InfoboxReadRequestType createInfoboxReadRequest(SignParameter parameter);
 	public InfoboxReadResponseType sendInfoboxReadRequest(InfoboxReadRequestType request, SignParameter parameter)  throws PdfAsException;
-	public @NonNull RequestPackage createCMSRequest(byte[] signatureData, int[] byteRange, SignParameter parameter) throws PDFIOException;
+	public @NonNull RequestPackage createCMSRequest(byte[] signatureData, @NonNull ByteRange byteRange, SignParameter parameter);
 	public CreateCMSSignatureResponseType sendCMSRequest(RequestPackage pack, SignParameter parameter) throws PdfAsException;
 }

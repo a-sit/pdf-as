@@ -38,7 +38,7 @@ public class CertificateAndRequestParameterResolverTest {
   @Before
   public void initialize() throws PDFASError {
     SignParameter signParams = new SignParameterImpl(new ConfigurationImpl(buildDummySettings()), null, null);
-    pdfObject = new PDFObject(new OperationStatus(signParams, null)) {
+    pdfObject = new PDFObject(new OperationStatus(signParams)) {
       @Override public void close() { }
       @Override public @NonNull String getPDFVersion() { return "1.7"; }
     };

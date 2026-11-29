@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.api
 
+import at.gv.egiz.pdfas.common.utils.ByteRange
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException
 import at.gv.egiz.pdfas.lib.api.sign.IAsyncSigner
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter
@@ -39,10 +40,10 @@ interface ISuspendingSigner : IAsyncSigner {
     @Throws(PdfAsException::class) suspend fun getCertificateDataSuspend(
         parameter: SignParameter): IAsyncSigner.CertificateData
     @Throws(PdfAsException::class) suspend fun signSuspend(
-        input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature): ByteArray
+        input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature): ByteArray
 
     override fun getCertificateData(parameter: SignParameter) =
         coroutineScope.future { getCertificateDataSuspend(parameter) }.minimalCompletionStage()
-    override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature) =
+    override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature) =
         coroutineScope.future { signSuspend(input, byteRange, parameter, requestedSignature) }.minimalCompletionStage()
 }

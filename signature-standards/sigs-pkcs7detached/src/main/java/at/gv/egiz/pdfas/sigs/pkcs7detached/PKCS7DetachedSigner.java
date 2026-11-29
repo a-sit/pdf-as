@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.sigs.pkcs7detached;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import lombok.NonNull;
 import iaik.asn1.ASN1Object;
 import iaik.asn1.ObjectID;
@@ -87,7 +88,7 @@ public class PKCS7DetachedSigner implements IPlainSigner, PKCS7DetachedConstants
 		return cert;
 	}
 
-	public byte[] sign(byte[] input, int[] byteRange, SignParameter parameter
+	public byte[] sign(byte[] input, ByteRange byteRange, SignParameter parameter
 			, RequestedSignature requestedSignature) throws PdfAsException {
 		try {
 			logger.info("Creating PKCS7 signature.");

@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.api.sign;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.lib.api.PdfAs;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
@@ -26,5 +27,5 @@ public interface IAsyncSigner {
   /** Should return the signing certificate data to use with this operation. May either throw, or complete exceptionally, on failure. */
   public @NonNull CompletionStage<@NonNull CertificateData> getCertificateData(@NonNull SignParameter parameter) throws PdfAsException;
   /** Should return the PDF signature `/Contents` covering the specified bytes. For PAdES, this is the encoded bytes of the CMS `SignedData`. */
-  public @NonNull CompletionStage<byte @NonNull[]> sign(byte @NonNull[] input, int @NonNull[] byteRange, @NonNull SignParameter parameter, @NonNull RequestedSignature requestedSignature) throws PdfAsException;
+  public @NonNull CompletionStage<byte @NonNull[]> sign(byte @NonNull[] input, @NonNull ByteRange byteRange, @NonNull SignParameter parameter, @NonNull RequestedSignature requestedSignature) throws PdfAsException;
 }

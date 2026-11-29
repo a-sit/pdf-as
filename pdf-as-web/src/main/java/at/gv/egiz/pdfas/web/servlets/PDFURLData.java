@@ -1,6 +1,5 @@
 package at.gv.egiz.pdfas.web.servlets;
 
-import at.gv.egiz.pdfas.common.exceptions.PDFIOException;
 import at.gv.egiz.pdfas.common.utils.PDFUtils;
 import at.gv.egiz.pdfas.lib.api.StatusRequest;
 import org.slf4j.Logger;
@@ -33,11 +32,7 @@ public class PDFURLData extends HttpServlet {
      */
     protected void doGet(HttpServletRequest request,
                          HttpServletResponse response) throws ServletException, IOException {
-        try {
-            this.process(request, response);
-        } catch (PDFIOException e) {
-            response.sendError(500, "file cannot be transfered");
-        }
+        this.process(request, response);
     }
 
     /**
@@ -46,14 +41,11 @@ public class PDFURLData extends HttpServlet {
      */
     protected void doPost(HttpServletRequest request,
                           HttpServletResponse response) throws ServletException, IOException {
-        try {
-            this.process(request, response);
-        } catch (PDFIOException e) {
-            response.sendError(500, "internal server error");        }
+        this.process(request, response);
     }
 
     protected void process(HttpServletRequest request,
-                           HttpServletResponse response) throws ServletException, IOException, PDFIOException {
+                           HttpServletResponse response) throws ServletException, IOException {
 
         HttpSession session = request.getSession(false);
         if (session == null || !(session.getAttribute(PDF_STATUS) instanceof StatusRequest.Stage2 statusRequest)) {
@@ -63,7 +55,7 @@ public class PDFURLData extends HttpServlet {
         }
 
         byte[] nonSignedData = statusRequest.getSignatureData();
-        byte[] blackoutnonSignedData = PDFUtils.blackOutSignature(nonSignedData, statusRequest.getSignatureDataByteRange());
+        byte[] blackoutnonSignedData = PDFUtils.restoreUnsignedDocument(nonSignedData, statusRequest.getSignatureDataByteRange());
 
         response.setContentType("application/pdf");
         OutputStream os = response.getOutputStream();

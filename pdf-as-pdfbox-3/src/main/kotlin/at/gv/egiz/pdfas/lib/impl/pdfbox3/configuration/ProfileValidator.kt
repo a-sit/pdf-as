@@ -65,7 +65,7 @@ class ProfileValidator : ConfigurationValidator {
                 }
                 val opState = OperationStatus(
                     PdfAsFactory.createSignParameter(ConfigurationImpl(settings))
-                        .apply { signatureProfileId = id }, null)
+                        .apply { signatureProfileId = id })
                 PDFBOXObject(opState, PDDocument()).use { pdfBoxObject ->
                     pdfBoxObject.document.addPage(PDPage(PDRectangle.A4))
                     val t = TableFactory.createSigTable(profileSetting, "main", pdfBoxObject, certProvider)

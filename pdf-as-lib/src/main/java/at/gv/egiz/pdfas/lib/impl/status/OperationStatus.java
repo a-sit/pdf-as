@@ -35,20 +35,13 @@ import at.gv.egiz.pdfas.lib.impl.configuration.GlobalConfiguration;
 import at.gv.egiz.pdfas.lib.impl.configuration.PlaceholderConfiguration;
 import at.gv.egiz.pdfas.lib.impl.configuration.SignatureProfileConfiguration;
 import jakarta.persistence.Transient;
-import jakarta.activation.DataSource;
 import lombok.Getter;
 import lombok.NonNull;
-import lombok.Setter;
 
 public class OperationStatus {
 
     @Getter
     private final SignParameter signParameter;
-    @Getter
-    private final DataSource originalDocument;
-    @Setter
-    @Getter
-    private byte[] signedDocument;
 
     @Getter(lazy = true)
     @Transient
@@ -60,18 +53,14 @@ public class OperationStatus {
 
     @Transient
     private final Map<String, SignatureProfileConfiguration> signatureProfiles = new HashMap<>();
-    @Setter
-    @Getter
-    private RequestedSignature requestedSignature;
     @Getter
     @Transient
     private final PDFASBackend backend;
     @Getter
     private final Map<String, String> metaInformations = new HashMap<String, String>();
 
-    public OperationStatus(SignParameter signParameter, DataSource originalDocument) throws PDFASError {
+    public OperationStatus(SignParameter signParameter) throws PDFASError {
         this.signParameter = signParameter;
-        this.originalDocument = originalDocument;
         this.backend = BackendLoader.getPDFASBackend(signParameter.getConfiguration());
     }
 

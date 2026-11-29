@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.sigs.pades;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import lombok.NonNull;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -140,7 +141,7 @@ public class PAdESSignerKeystore implements IPlainSigner, PAdESConstants {
 		return cert;
 	}
 
-	 public byte[] sign(byte[] input, int[] byteRange, SignParameter parameter,
+	 public byte[] sign(byte[] input, ByteRange byteRange, SignParameter parameter,
 	      RequestedSignature requestedSignature) throws PdfAsException {
 	    try {
 	      logger.info("Creating PAdES signature.");

@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.lib.api.sign;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.lib.api.PdfAs;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
@@ -46,7 +47,7 @@ public interface IPlainSigner {
 	@NonNull X509Certificate getCertificate(@NonNull SignParameter parameter) throws PdfAsException;
 	
 	/** Should return the PDF signature `/Contents` covering the specified bytes. For PAdES, this is the encoded bytes of the CMS `SignedData`. */
-    byte @NonNull[] sign(byte @NonNull[] input, int @NonNull[] byteRange, @NonNull SignParameter parameter, @NonNull RequestedSignature requestedSignature) throws PdfAsException;
+    byte @NonNull[] sign(byte @NonNull[] input, @NonNull ByteRange byteRange, @NonNull SignParameter parameter, @NonNull RequestedSignature requestedSignature) throws PdfAsException;
     
     /** Gets the PDF Filter for this signer */
     @NonNull String getPDFFilter();

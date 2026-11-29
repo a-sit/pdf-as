@@ -81,8 +81,8 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
     override fun rewritePlainSignature(plainSignature: ByteArray) =
         COSString(plainSignature).toHexString().toByteArray()
 
-    override fun buildPDFObject(operationStatus: OperationStatus) =
-        PDFBOXObject(operationStatus)
+    override fun buildPDFObject(operationStatus: OperationStatus, documentData: ByteArray) =
+        PDFBOXObject(operationStatus, documentData)
 
     @Throws(PDFASError::class)
     override fun checkPDFPermissions(pdfObject: PDFBOXObject) {
@@ -361,8 +361,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
             logger.debug("Signing at {}", signature.signDate.time)
 
             val nextPlaceholderData: SignaturePlaceholderData? = PlaceholderFilter.checkPlaceholderSignatureLocation(
-                pdfObject, pdfObject.status.settings,
-                pdfObject.status.signParameter.placeHolderId)
+                pdfObject, requestedSignature)
             if (nextPlaceholderData != null) {
                 logger.info("Placeholder data found.")
                 signature.signaturePlaceholderId = nextPlaceholderData.placeholderName
@@ -473,9 +472,9 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
             injectPdfUaContent(doc, signatureField, signatureProfileSettings)
 
             try {
-                pdfObject.status.signedDocument = ByteArrayOutputStream().also(doc::saveIncremental).toByteArray()
+                val preparedDocument = ByteArrayOutputStream().also(doc::saveIncremental)
                 if (signatureProfileSettings.isPDFA) {
-                    validatePDFAPreflight(pdfObject.status.signedDocument)
+                    validatePDFAPreflight(preparedDocument.toByteArray())
                 }
             } catch (e: PdfAsWrappedIOException) {
                 throw e.decoratedException.also(::logPdfUpdateError)

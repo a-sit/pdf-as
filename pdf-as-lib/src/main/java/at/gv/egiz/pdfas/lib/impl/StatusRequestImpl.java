@@ -24,47 +24,39 @@
 package at.gv.egiz.pdfas.lib.impl;
 
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 
+import java.io.IOException;
 import java.io.OutputStream;
 import java.security.cert.X509Certificate;
 
 import at.gv.egiz.pdfas.lib.api.StatusRequest;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.impl.status.OperationStatus;
+import jakarta.activation.DataSource;
 import lombok.*;
 
 public class StatusRequestImpl {
 
-  private final @NonNull PdfAsImpl pdfAs;
-  private final @NonNull OperationStatus status;
+  private StatusRequestImpl() { }
 
-  private StatusRequestImpl(@NonNull PdfAsImpl pdfAs, @NonNull OperationStatus status ) { this.pdfAs = pdfAs; this.status = status; }
-  private byte[] signatureData;
-  private int[] byteRange;
-
-  static @NonNull StatusRequestImpl.Stage1 create(PdfAsImpl pdfAs, OperationStatus status) {
-    return new StatusRequestImpl(pdfAs, status).new Stage1();
+  static @NonNull Stage1 create(@NonNull PdfAsImpl pdfAs, @NonNull OperationStatus status,
+                              @NonNull DataSource document) throws IOException {
+    try (val input = document.getInputStream()) {
+      return new Stage1(pdfAs, status, input.readAllBytes());
+    }
   }
 
-  class StageBase implements StatusRequest {
-    public @NonNull OperationStatus getStatus() { return status; }
+  @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+  public static class Stage1 implements StatusRequest.Stage1 {
+    private final @NonNull PdfAsImpl pdfAs;
+    @Getter private final @NonNull OperationStatus status;
+    final byte @NonNull[] originalDocument;
+
     @Override public @NonNull SignParameter getSignParameter() { return status.getSignParameter(); }
-  }
 
-  class StageBaseWithData extends StageBase implements StatusRequest.HasRequestedSignature {
-
-    @Override public byte @NonNull[] getSignatureData() { return signatureData; }
-
-    @Override public int @NonNull[] getSignatureDataByteRange() { return byteRange; }
-
-    @Override public @NonNull RequestedSignature getRequestedSignature() { return status.getRequestedSignature(); }
-  }
-
-  public class Stage1 extends StageBase implements StatusRequest.Stage1 {
-    public void setSignatureData(byte @NonNull[] data) { signatureData = data; }
-    public void setByteRange(int @NonNull[] range) { byteRange = range; }
     @Override
     public @NonNull StatusRequestImpl.Stage2 setCertificate(
         @NonNull X509Certificate certificate, @NonNull String pdfFilter, @NonNull String pdfSubFilter)
@@ -74,8 +66,7 @@ public class StatusRequestImpl {
         @NonNull iaik.x509.X509Certificate c;
         if (certificate instanceof iaik.x509.X509Certificate xc) { c = xc; }
         else { c = new iaik.x509.X509Certificate(certificate.getEncoded()); }
-        pdfAs.processCertificate(this, c, pdfFilter, pdfSubFilter);
-        return new StatusRequestImpl.Stage2();
+        return pdfAs.processCertificate(this, c, pdfFilter, pdfSubFilter);
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }
@@ -86,31 +77,47 @@ public class StatusRequestImpl {
         throws PDFASError
     {
       try {
-        pdfAs.processCertificate(this, new iaik.x509.X509Certificate(encodedCertificate), pdfFilter, pdfSubFilter);
-        return new StatusRequestImpl.Stage2();
+        return pdfAs.processCertificate(this, new iaik.x509.X509Certificate(encodedCertificate), pdfFilter, pdfSubFilter);
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }
     }
   }
 
-  public class Stage2 extends StageBaseWithData implements StatusRequest.Stage2 {
+  @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+  public static class Stage2 implements StatusRequest.Stage2 {
+    private final @NonNull PdfAsImpl pdfAs;
+    @Getter private final @NonNull OperationStatus status;
+    @Getter private final byte @NonNull[] signatureData;
+    @Getter private final @NonNull ByteRange signatureDataByteRange;
+    @Getter private final @NonNull RequestedSignature requestedSignature;
+
+    @Override public @NonNull SignParameter getSignParameter() { return status.getSignParameter(); }
+
     @Override
     public @NonNull StatusRequestImpl.Stage3 setSignature(byte @NonNull[] signatureValue) throws PDFASError {
       try {
-        pdfAs.processSignature(this, signatureValue);
-        return new StatusRequestImpl.Stage3();
+        return pdfAs.processSignature(this, signatureValue);
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }
     }
   }
 
-  public class Stage3 extends StageBaseWithData implements StatusRequest.Stage3 {
+  @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+  public static class Stage3 implements StatusRequest.Stage3 {
+    @Getter private final @NonNull OperationStatus status;
+    private final byte @NonNull[] signedDocument;
+    private final @NonNull SignResult signResult;
+
+    @Override public @NonNull SignParameter getSignParameter() { return status.getSignParameter(); }
+
     @Override
     public @NonNull SignResult finishSign(@NonNull OutputStream output) throws PDFASError {
       try {
-        return pdfAs.finishSign(this, output);
+        output.write(signedDocument);
+        output.flush();
+        return signResult;
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }

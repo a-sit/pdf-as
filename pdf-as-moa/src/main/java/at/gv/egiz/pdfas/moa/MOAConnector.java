@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.moa;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -157,7 +158,7 @@ public class MOAConnector implements ISignatureConnector, IConfigurationConstant
     }
 
 
-    public byte[] sign(byte[] input, int[] byteRange, SignParameter parameter,
+    public byte[] sign(byte[] input, ByteRange byteRange, SignParameter parameter,
             RequestedSignature requestedSignature) throws PdfAsException {
 
         log.info("signing with MOA @ " + this.moaEndpoint);

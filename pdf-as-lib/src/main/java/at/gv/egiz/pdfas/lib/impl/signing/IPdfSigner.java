@@ -39,7 +39,7 @@ public interface IPdfSigner<PDFObjectT extends PDFObject, SignerT extends PDFASS
 
 	SignerT buildBlindSignaturInterface(X509Certificate certificate, String filter, String subfilter);
 
-	PDFObjectT buildPDFObject(OperationStatus operationStatus) throws IOException;
+	PDFObjectT buildPDFObject(OperationStatus operationStatus, byte[] documentData) throws IOException;
 
 	void checkPDFPermissions(PDFObjectT object) throws PdfAsException;
 	

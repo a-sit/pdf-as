@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.pdfbox3
 
+import at.gv.egiz.pdfas.common.utils.ByteRange
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants
 import at.gv.egiz.pdfas.common.exceptions.PDFASError
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException
@@ -43,8 +44,11 @@ import org.verapdf.pdfa.flavours.PDFAFlavour
 import org.zeroturnaround.zip.ZipUtil
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.security.KeyStore
 import java.security.cert.CertificateException
+import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
@@ -136,7 +140,7 @@ class SignVerifyTest {
             override val coroutineScope get() = coroutineScope
             override suspend fun getCertificateDataSuspend(parameter: SignParameter) =
                 IAsyncSigner.CertificateData(this@wrapSuspend.getCertificate(parameter), this@wrapSuspend.pdfFilter, this@wrapSuspend.pdfSubFilter)
-            override suspend fun signSuspend(input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature) =
+            override suspend fun signSuspend(input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature) =
                 this@wrapSuspend.sign(input, byteRange, parameter, requestedSignature)
         }
     }
@@ -297,7 +301,7 @@ class SignVerifyTest {
             val certificate = CompletableFuture<IAsyncSigner.CertificateData>()
             val asyncSigner = object : IAsyncSigner {
                 override fun getCertificateData(parameter: SignParameter) = certificate
-                override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature): CompletableFuture<ByteArray> =
+                override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature): CompletableFuture<ByteArray> =
                     error("Certificate lookup should fail")
             }
             val result = pdfAs.signAsync(PdfAsFactory.createSignParameter(pdfAs.configuration),
@@ -320,7 +324,7 @@ class SignVerifyTest {
             }.exceptionOrNull())
 
             val signatureSigner = object : IPlainSigner by getKeystoreSigner("test-key") {
-                override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter,
+                override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter,
                                   requestedSignature: RequestedSignature): ByteArray = throw failure
             }
             checkFailure(runCatching { captureSign(getInputPdf("align.pdf"), signatureSigner) }.exceptionOrNull())
@@ -329,7 +333,7 @@ class SignVerifyTest {
                 val asyncSignatureSigner = object : IAsyncSigner {
                     override fun getCertificateData(parameter: SignParameter) = CompletableFuture.completedFuture(
                         IAsyncSigner.CertificateData(signatureSigner.getCertificate(parameter), signatureSigner.pdfFilter, signatureSigner.pdfSubFilter))
-                    override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter,
+                    override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter,
                                       requestedSignature: RequestedSignature): CompletableFuture<ByteArray> {
                         if (immediate) throw failure
                         return signature
@@ -351,6 +355,52 @@ class SignVerifyTest {
     }
 
     @Test
+    fun earlierStagesRemainReusable() {
+        val input = getInputPdf("align.pdf")
+        var sourceAvailable = true
+        val source = object : DataSource by input {
+            override fun getInputStream(): InputStream {
+                if (!sourceAvailable) throw IOException("Source unavailable")
+                return input.inputStream
+            }
+        }
+
+        val parameter = PdfAsFactory.createSignParameter(pdfAs.configuration)
+        val signer = getKeystoreSigner("test-key")
+        val certificate = signer.getCertificate(parameter)
+        val stage1 = pdfAs.startSign(parameter, source)
+        sourceAvailable = false
+
+        val stage2 = stage1.setCertificate(
+            certificate, signer.pdfFilter, signer.pdfSubFilter)
+        val signature = signer.sign(
+            stage2.signatureData, stage2.signatureDataByteRange,
+            stage2.signParameter, stage2.requestedSignature)
+        val stage3 = stage2.setSignature(signature)
+
+        val otherCertificate = javaClass.getResourceAsStream(
+            "/data/other-signing-certificate.cer"
+        ).use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it)
+                as X509Certificate
+        }
+        val preparedAgain = stage1.setCertificate(
+            otherCertificate, signer.pdfFilter, signer.pdfSubFilter)
+        assertArrayEquals(
+            otherCertificate.encoded,
+            preparedAgain.requestedSignature.certificate.encoded)
+
+        for (stage in listOf(stage3, stage2.setSignature(signature), stage3)) {
+            val output = ByteArrayOutputStream()
+            val result = stage.finishSign(output)
+            assertArrayEquals(certificate.encoded, result.signerCertificate.encoded)
+            assertTrue(
+                doVerify(ByteArrayDataSource(output.toByteArray()))
+                    .single().isVerificationDone)
+        }
+    }
+
+    @Test
     fun oversizedSignaturePreservesSigningInput() {
         val configuration = pdfAs.configuration.apply {
             setValue("sig_obj.INVISIBLE.signatureSize", "1")
@@ -362,12 +412,12 @@ class SignVerifyTest {
         val state2 = pdfAs.startSign(parameter, getInputPdf("align.pdf"))
             .setCertificate(signer.getCertificate(parameter), signer.pdfFilter, signer.pdfSubFilter)
         val input = state2.signatureData.copyOf()
-        val byteRange = state2.signatureDataByteRange.copyOf()
+        val byteRange = state2.signatureDataByteRange
         val signature = signer.sign(input, byteRange, parameter, state2.requestedSignature)
         assertEquals(ErrorConstants.ERROR_PDF_PROCESSING_FAILED,
             assertThrows<PDFASError> { state2.setSignature(signature) }.code)
         assertArrayEquals(input, state2.signatureData)
-        assertArrayEquals(byteRange, state2.signatureDataByteRange)
+        assertEquals(byteRange, state2.signatureDataByteRange)
     }
 
     @Test

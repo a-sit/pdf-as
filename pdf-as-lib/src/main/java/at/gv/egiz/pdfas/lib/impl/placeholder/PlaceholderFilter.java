@@ -33,6 +33,7 @@ import at.gv.egiz.pdfas.common.settings.ISettings;
 import at.gv.egiz.pdfas.lib.api.IConfigurationConstants;
 import at.gv.egiz.pdfas.lib.impl.status.OperationStatus;
 import at.gv.egiz.pdfas.lib.impl.status.PDFObject;
+import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -40,10 +41,12 @@ public class PlaceholderFilter implements IConfigurationConstants,
 		PlaceholderExtractorConstants {
   
 	public static SignaturePlaceholderData checkPlaceholderSignatureLocation(
-	    PDFObject pdfObject, ISettings settings, String placeholderId) throws PdfAsException, IOException {
+	    PDFObject pdfObject, RequestedSignature requestedSignature) throws PdfAsException, IOException {
 		
-	  OperationStatus status = pdfObject.getStatus();
-	  String signingProfile = status.getRequestedSignature().getSignatureProfileID();
+	  OperationStatus status = requestedSignature.getStatus();
+	  ISettings settings = status.getSettings();
+	  String placeholderId = status.getSignParameter().getPlaceHolderId();
+	  String signingProfile = requestedSignature.getSignatureProfileID();
 	  
 	  if (status.getSignParameter().isPlaceHolderSearchEnabled()) {
 	    if (status.getPlaceholderConfiguration().isGlobalPlaceholderEnabled()) {		

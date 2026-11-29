@@ -28,7 +28,6 @@ import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 
 import java.io.OutputStream;
-import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 
 import at.gv.egiz.pdfas.lib.api.StatusRequest;
@@ -66,41 +65,55 @@ public class StatusRequestImpl {
   public class Stage1 extends StageBase implements StatusRequest.Stage1 {
     public void setSignatureData(byte @NonNull[] data) { signatureData = data; }
     public void setByteRange(int @NonNull[] range) { byteRange = range; }
-    public @NonNull StatusRequestImpl.Stage2 setCertificate(iaik.x509.X509Certificate certificate, String pdfFilter, String pdfSubFilter) throws PDFASError {
-      pdfAs.processCertificate(this, certificate, pdfFilter, pdfSubFilter);
-      return new StatusRequestImpl.Stage2();
-    }
     @Override
     public @NonNull StatusRequestImpl.Stage2 setCertificate(
         @NonNull X509Certificate certificate, @NonNull String pdfFilter, @NonNull String pdfSubFilter)
-        throws CertificateException, PDFASError
+        throws PDFASError
     {
-      @NonNull iaik.x509.X509Certificate c;
-      if (certificate instanceof iaik.x509.X509Certificate xc) { c = xc; }
-      else { c = new iaik.x509.X509Certificate(certificate.getEncoded()); }
-      return setCertificate(c, pdfFilter, pdfSubFilter);
+      try {
+        @NonNull iaik.x509.X509Certificate c;
+        if (certificate instanceof iaik.x509.X509Certificate xc) { c = xc; }
+        else { c = new iaik.x509.X509Certificate(certificate.getEncoded()); }
+        pdfAs.processCertificate(this, c, pdfFilter, pdfSubFilter);
+        return new StatusRequestImpl.Stage2();
+      } catch (Throwable e) {
+        throw ErrorExtractor.searchPdfAsError(e, status);
+      }
     }
     @Override
     public @NonNull StatusRequestImpl.Stage2 setCertificate(
         byte @NonNull[] encodedCertificate, @NonNull String pdfFilter, @NonNull String pdfSubFilter)
-        throws CertificateException, PDFASError
+        throws PDFASError
     {
-      return setCertificate(new iaik.x509.X509Certificate(encodedCertificate), pdfFilter, pdfSubFilter);
+      try {
+        pdfAs.processCertificate(this, new iaik.x509.X509Certificate(encodedCertificate), pdfFilter, pdfSubFilter);
+        return new StatusRequestImpl.Stage2();
+      } catch (Throwable e) {
+        throw ErrorExtractor.searchPdfAsError(e, status);
+      }
     }
   }
 
   public class Stage2 extends StageBaseWithData implements StatusRequest.Stage2 {
     @Override
     public @NonNull StatusRequestImpl.Stage3 setSignature(byte @NonNull[] signatureValue) throws PDFASError {
-      pdfAs.processSignature(this, signatureValue);
-      return new StatusRequestImpl.Stage3();
+      try {
+        pdfAs.processSignature(this, signatureValue);
+        return new StatusRequestImpl.Stage3();
+      } catch (Throwable e) {
+        throw ErrorExtractor.searchPdfAsError(e, status);
+      }
     }
   }
 
   public class Stage3 extends StageBaseWithData implements StatusRequest.Stage3 {
     @Override
     public @NonNull SignResult finishSign(@NonNull OutputStream output) throws PDFASError {
-      return pdfAs.finishSign(this, output);
+      try {
+        return pdfAs.finishSign(this, output);
+      } catch (Throwable e) {
+        throw ErrorExtractor.searchPdfAsError(e, status);
+      }
     }
   }
 }

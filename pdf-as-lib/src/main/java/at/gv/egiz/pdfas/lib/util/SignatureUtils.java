@@ -21,6 +21,8 @@ import iaik.smime.ess.SigningCertificate;
 import iaik.smime.ess.SigningCertificateV2;
 import iaik.x509.X509Certificate;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
+
 public class SignatureUtils implements ErrorConstants {
   private static final Logger logger = LoggerFactory.getLogger(SignatureUtils.class);
 
@@ -84,6 +86,7 @@ public class SignatureUtils implements ErrorConstants {
               }
               
             } catch (final Throwable e) {
+              nonFatalOrThrow(e);
               logger.error("Signature ERROR wrong encoding for ESSCertIDv2, misbehaving Signature Backend?");
               throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, e);
               
@@ -103,6 +106,7 @@ public class SignatureUtils implements ErrorConstants {
               throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG);
             }
           } catch (final Throwable e) {
+            nonFatalOrThrow(e);
             logger.error("Signature ERROR wrong encoding for ESSCertIDv2, misbehaving Signature Backend?");
 
             throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, e);

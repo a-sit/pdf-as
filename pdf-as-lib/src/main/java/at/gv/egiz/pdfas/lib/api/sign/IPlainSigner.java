@@ -26,6 +26,7 @@ package at.gv.egiz.pdfas.lib.api.sign;
 import at.gv.egiz.pdfas.lib.api.PdfAs;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
+import lombok.NonNull;
 
 import java.io.OutputStream;
 import java.security.cert.X509Certificate;
@@ -42,14 +43,14 @@ import jakarta.activation.DataSource;
 public interface IPlainSigner {
 	
 	/** Should return the signing certificate to use with this operation. */
-	X509Certificate getCertificate(SignParameter parameter) throws PdfAsException;
+	@NonNull X509Certificate getCertificate(@NonNull SignParameter parameter) throws PdfAsException;
 	
 	/** Should return the PDF signature `/Contents` covering the specified bytes. For PAdES, this is the encoded bytes of the CMS `SignedData`. */
-    byte[] sign(byte[] input, int[] byteRange, SignParameter parameter, RequestedSignature requestedSignature) throws PdfAsException;
+    byte @NonNull[] sign(byte @NonNull[] input, int @NonNull[] byteRange, @NonNull SignParameter parameter, @NonNull RequestedSignature requestedSignature) throws PdfAsException;
     
     /** Gets the PDF Filter for this signer */
-    String getPDFFilter();
+    @NonNull String getPDFFilter();
 
 	/** Gets the PDF Subfilter for this signer */
-	String getPDFSubFilter();
+	@NonNull String getPDFSubFilter();
 }

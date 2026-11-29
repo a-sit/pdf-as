@@ -24,7 +24,6 @@
 package at.gv.egiz.pdfas.lib.api;
 
 import java.io.OutputStream;
-import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
@@ -55,10 +54,10 @@ public interface StatusRequest {
     public interface Stage1 extends StatusRequest {
         /** Set the signing certificate that will be used, as well as the pdfFilter/pdfSubFilter combination that is requested.
          * @see StatusRequest.Stage1 */
-        public @NonNull Stage2 setCertificate(@NonNull X509Certificate certificate, @NonNull String pdfFilter, @NonNull String pdfSubFilter) throws CertificateException, PDFASError;
+        public @NonNull Stage2 setCertificate(@NonNull X509Certificate certificate, @NonNull String pdfFilter, @NonNull String pdfSubFilter) throws PDFASError;
 
         /** <b>See:</b> {@link StatusRequest.Stage1} */
-        public @NonNull Stage2 setCertificate(byte @NonNull[] encodedCertificate, @NonNull String pdfFilter, @NonNull String pdfSubFilter) throws CertificateException, PDFASError;
+        public @NonNull Stage2 setCertificate(byte @NonNull[] encodedCertificate, @NonNull String pdfFilter, @NonNull String pdfSubFilter) throws PDFASError;
     }
 
     /** A {@link StatusRequest} that is ready to be signed, and is waiting for {@link setSignature(byte[]) the generated signature bytes}.

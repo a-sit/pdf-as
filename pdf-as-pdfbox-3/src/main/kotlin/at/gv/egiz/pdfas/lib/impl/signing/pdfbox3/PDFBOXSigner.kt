@@ -6,6 +6,7 @@ import at.gv.egiz.pdfas.common.exceptions.PdfAsException
 import at.gv.egiz.pdfas.common.exceptions.PdfAsWrappedIOException
 import at.gv.egiz.pdfas.common.exceptions.SLPdfAsException
 import at.gv.egiz.pdfas.common.settings.SignatureProfileSettings
+import at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow
 import at.gv.egiz.pdfas.lib.api.IConfigurationConstants
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter
 import at.gv.egiz.pdfas.lib.impl.ErrorExtractor
@@ -151,6 +152,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
                 pdfaVersion.toString()
             }
     } catch (e: Throwable) {
+        nonFatalOrThrow(e)
         logger.warn("Failed to determine PDF/A version", e)
         null
     }
@@ -163,12 +165,13 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
     }
 
     private fun SignatureProfileSettings.calculateBlankAreaForSignature() : Int =
-        runCatching {
+        (try {
             this.getValue(IConfigurationConstants.SIG_RESERVED_SIZE)?.toInt()
-        }.getOrElse {
+        } catch (e: Throwable) {
+            nonFatalOrThrow(e)
             logger.warn("Invalid configuration value for ${IConfigurationConstants.SIG_RESERVED_SIZE} (should be a number), using default")
             null
-        } ?: 0x1000
+        }) ?: 0x1000
 
     private fun prepareTablePosition(nextPlaceholderData: SignaturePlaceholderData?, signatureProfileConfiguration: SignatureProfileConfiguration, signParameterPosParam: String?): TablePos {
         nextPlaceholderData?.tablePos?.let { placeholderTablePos ->
@@ -294,6 +297,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
                 signatureField.alternateFieldName = signatureField.partialName
 
         } catch (e: Throwable) {
+            nonFatalOrThrow(e)
             if (signatureProfileSettings.isPDFUA) {
                 logger.error("Could not create PDF/UA conformant document!", e)
                 throw PdfAsException("error.pdf.sig.pdfua.1", e)
@@ -331,7 +335,8 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
             } catch (e: IOException) {
                 logger.error("IOException (${e.message}) occurred while validating PDF-A conformance", e)
                 throw PDFASError(ErrorConstants.ERROR_PDF_PROCESSING_FAILED, "Failed validating PDF Document.", e)
-            } catch (e: RuntimeException) {
+            } catch (e: Throwable) {
+                nonFatalOrThrow(e)
                 logger.error("RuntimeException occurred while validating PDF-A conformance", e)
                 throw PDFASError(ErrorConstants.ERROR_PDF_PROCESSING_FAILED, "Failed validating PDF Document.", e)
             }
@@ -475,6 +480,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
             } catch (e: PdfAsWrappedIOException) {
                 throw e.decoratedException.also(::logPdfUpdateError)
             } catch (e: Throwable) {
+                nonFatalOrThrow(e)
                 throw PDFASError.wrap(ErrorConstants.ERROR_SIG_FINISH_FAILED, e.also(::logPdfUpdateError))
             }
             logger.debug("Signature done!")

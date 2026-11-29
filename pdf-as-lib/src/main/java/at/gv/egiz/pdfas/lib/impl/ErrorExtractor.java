@@ -9,9 +9,10 @@ import at.gv.egiz.pdfas.lib.impl.status.OperationStatus;
 import lombok.extern.slf4j.Slf4j;
 
 import java.security.cert.CertificateException;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
+
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
 
 @Slf4j
 public class ErrorExtractor implements ErrorConstants {
@@ -52,12 +53,7 @@ public class ErrorExtractor implements ErrorConstants {
 		while ((e instanceof CompletionException || e instanceof ExecutionException) && e.getCause() != null) {
 			e = e.getCause();
 		}
-		if (e instanceof CancellationException cancellation) {
-			throw cancellation;
-		}
-		if (e instanceof Error error) {
-			throw error;
-		}
+		nonFatalOrThrow(e);
 
 		Throwable cur = e;
 		PDFASError err = null;

@@ -270,13 +270,15 @@ class SignVerifyTest {
             PdfAsException("error.pdf.sig.02") to ErrorConstants.ERROR_PDF_PROCESSING_FAILED,
             CertificateException("invalid certificate") to ErrorConstants.ERROR_INVALID_CERTIFICATE,
             IllegalStateException("unexpected failure") to ErrorConstants.ERROR_GENERIC,
-            AssertionError("fatal failure") to null,
+            AssertionError("recoverable failure") to ErrorConstants.ERROR_GENERIC,
+            LinkageError("fatal failure") to null,
+            InterruptedException("interrupted") to null,
             CancellationException("cancelled") to null
         )
         for ((failure, expectedCode) in failures) {
             fun checkFailure(actual: Throwable?) {
                 if (expectedCode == null) {
-                    assertTrue("Expected ${failure.javaClass.name}, got $actual", failure.javaClass.isInstance(actual))
+                    assertSame(failure, actual)
                     return
                 }
                 assertTrue("Expected PDFASError, got $actual", actual is PDFASError)
@@ -304,10 +306,46 @@ class SignVerifyTest {
             certificate.completeExceptionally(failure)
             checkFailure(assertThrows<CompletionException> { result.join() }.cause)
 
+            val immediateAsyncSigner = object : IAsyncSigner by asyncSigner {
+                override fun getCertificateData(parameter: SignParameter): CompletableFuture<IAsyncSigner.CertificateData> = throw failure
+            }
+            val immediateResult = pdfAs.signAsync(PdfAsFactory.createSignParameter(pdfAs.configuration),
+                getInputPdf("align.pdf"), immediateAsyncSigner, ByteArrayOutputStream()).toCompletableFuture()
+            checkFailure(assertThrows<CompletionException> { immediateResult.join() }.cause)
+
             // certificate failure during suspend signing
             checkFailure(runCatching {
                 pdfAs.signSuspend(PdfAsFactory.createSignParameter(pdfAs.configuration),
                     getInputPdf("align.pdf"), signer.wrapSuspend(), ByteArrayOutputStream())
+            }.exceptionOrNull())
+
+            val signatureSigner = object : IPlainSigner by getKeystoreSigner("test-key") {
+                override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter,
+                                  requestedSignature: RequestedSignature): ByteArray = throw failure
+            }
+            checkFailure(runCatching { captureSign(getInputPdf("align.pdf"), signatureSigner) }.exceptionOrNull())
+            for (immediate in listOf(false, true)) {
+                val signature = CompletableFuture<ByteArray>()
+                val asyncSignatureSigner = object : IAsyncSigner {
+                    override fun getCertificateData(parameter: SignParameter) = CompletableFuture.completedFuture(
+                        IAsyncSigner.CertificateData(signatureSigner.getCertificate(parameter), signatureSigner.pdfFilter, signatureSigner.pdfSubFilter))
+                    override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter,
+                                      requestedSignature: RequestedSignature): CompletableFuture<ByteArray> {
+                        if (immediate) throw failure
+                        return signature
+                    }
+                }
+                val signatureResult = pdfAs.signAsync(PdfAsFactory.createSignParameter(pdfAs.configuration),
+                    getInputPdf("align.pdf"), asyncSignatureSigner, ByteArrayOutputStream()).toCompletableFuture()
+                if (!immediate) {
+                    assertFalse(signatureResult.isDone)
+                    signature.completeExceptionally(failure)
+                }
+                checkFailure(assertThrows<CompletionException> { signatureResult.join() }.cause)
+            }
+            checkFailure(runCatching {
+                pdfAs.signSuspend(PdfAsFactory.createSignParameter(pdfAs.configuration),
+                    getInputPdf("align.pdf"), signatureSigner.wrapSuspend(), ByteArrayOutputStream())
             }.exceptionOrNull())
         }
     }
@@ -339,7 +377,7 @@ class SignVerifyTest {
         assertEquals(1, verificationResult.size)
         verificationResult[0].let {
             assertTrue(it.isVerificationDone)
-            assertEquals(getKeystoreSigner("test-key").getCertificate(null), it.signerCertificate)
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
         }
     }
 
@@ -389,7 +427,7 @@ class SignVerifyTest {
         assertEquals(1, verificationResult.size)
         verificationResult[0].let {
             assertTrue(it.isVerificationDone)
-            assertEquals(getKeystoreSigner("test-key").getCertificate(null), it.signerCertificate)
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
         }
     }
 
@@ -402,7 +440,7 @@ class SignVerifyTest {
         assertEquals(1, verificationResult.size)
         verificationResult[0].let {
             assertTrue(it.isVerificationDone)
-            assertEquals(getKeystoreSigner("test-key").getCertificate(null), it.signerCertificate)
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
         }
     }
 

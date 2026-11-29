@@ -78,7 +78,7 @@ class PDFBox2To3Test {
         Assert.assertEquals(1, verificationResult.size)
         verificationResult[0].let {
             Assert.assertTrue(it.isVerificationDone)
-            Assert.assertEquals(it.signerCertificate, getKeystoreSigner("test-key").getCertificate(null))
+            Assert.assertEquals(it.signerCertificate, getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)))
         }
     }
 }

@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Vector;
 import java.util.stream.Collectors;
 
-import at.gv.egiz.pdfas.lib.api.Configuration;
 import at.gv.egiz.pdfas.lib.impl.configuration.ConfigurationImpl;
 import kotlin.NotImplementedError;
 import org.junit.Before;

@@ -270,8 +270,6 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
         throw new PDFASError(ERROR_SIG_CREATION_FAILED, e);
       }
 
-      final StringBuilder sb = new StringBuilder();
-
       final int[] byteRange = PDFUtils
               .extractSignatureByteRange(signatureDataExtractor
                       .getSignatureData());
@@ -280,10 +278,7 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
       }
 
       if (logger.isDebugEnabled()) {
-        for (final int element : byteRange) {
-          sb.append(" ").append(element);
-        }
-        logger.debug("ByteRange: {}", sb);
+        logger.debug("ByteRange: {}", Arrays.toString(byteRange));
       }
 
       request.setSignatureData(signatureDataExtractor.getSignatureData());
@@ -322,9 +317,9 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
       }
 
       final int signatureEnd = request.getSignatureDataByteRange()[2] - 1;
-      if (signatureEnd < (offset + pdfSignature.length)) {
+      if (pdfSignature.length > signatureEnd - offset) {
         logger.error("Signature returned from signer encodes to {} bytes (hex string), but we only allocated {} bytes.",
-            pdfSignature.length, signatureEnd - offset - 1);
+            pdfSignature.length, signatureEnd - offset);
         throw new PDFASError(ERROR_PDF_PROCESSING_FAILED, "Signer returned a signature that is too large");
       }
 

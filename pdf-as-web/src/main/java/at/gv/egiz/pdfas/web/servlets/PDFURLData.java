@@ -3,7 +3,6 @@ package at.gv.egiz.pdfas.web.servlets;
 import at.gv.egiz.pdfas.common.exceptions.PDFIOException;
 import at.gv.egiz.pdfas.common.utils.PDFUtils;
 import at.gv.egiz.pdfas.lib.api.StatusRequest;
-import lombok.val;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,7 +18,7 @@ public class PDFURLData extends HttpServlet {
     private static final String PDF_STATUS = "PDF_STATUS";
 
 
-    private static final Logger logger = LoggerFactory.getLogger(PDFData.class);
+    private static final Logger logger = LoggerFactory.getLogger(PDFURLData.class);
 
     /**
      * @see HttpServlet#HttpServlet()
@@ -56,31 +55,20 @@ public class PDFURLData extends HttpServlet {
     protected void process(HttpServletRequest request,
                            HttpServletResponse response) throws ServletException, IOException, PDFIOException {
 
-        HttpSession session = request.getSession();
-        val statusRequest = (StatusRequest.HasRequestedSignature) session
-                .getAttribute(PDF_STATUS);
+        HttpSession session = request.getSession(false);
+        if (session == null || !(session.getAttribute(PDF_STATUS) instanceof StatusRequest.Stage2 statusRequest)) {
+            logger.info("No document awaiting signature in session");
+            response.sendError(500, "no signed data found");
+            return;
+        }
 
-        if(statusRequest!=null)
-        {
         byte[] nonSignedData = statusRequest.getSignatureData();
+        byte[] blackoutnonSignedData = PDFUtils.blackOutSignature(nonSignedData, statusRequest.getSignatureDataByteRange());
 
-        if (nonSignedData != null) {
-
-            byte[] blackoutnonSignedData = PDFUtils.blackOutSignature(nonSignedData, statusRequest.getSignatureDataByteRange());
-
-            response.setContentType("application/pdf");
-            OutputStream os = response.getOutputStream();
-            os.write(blackoutnonSignedData);
-            os.close();
-            logger.debug("pdf file transfer finished");
-
-        } else {
-            logger.info("no pdf document is found");
-            response.sendError(500, "no signed data found");
-        }
-        } else {
-            logger.info("no session found");
-            response.sendError(500, "no signed data found");
-        }
+        response.setContentType("application/pdf");
+        OutputStream os = response.getOutputStream();
+        os.write(blackoutnonSignedData);
+        os.close();
+        logger.debug("pdf file transfer finished");
     }
 }

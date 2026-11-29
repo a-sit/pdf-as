@@ -997,7 +997,7 @@ public class PdfAsHelper {
               log.debug("Find additional file, restarting signing process again ... ");              
               StatusRequest.Stage1 nextStatusRequest1 = initializeSigningContextForNewDocument(request, connector, pdfAsRequest);
               StatusRequest.Stage2 nextStatusRequest2 = nextStatusRequest1.setCertificate(
-                  statusRequest.getRequestedSignature().getCertificate().getEncoded(),
+                  result.getSignerCertificate().getEncoded(),
                       statusRequest.getSignParameter().getPlainSigner().getPDFFilter(),
                       statusRequest.getSignParameter().getPlainSigner().getPDFSubFilter());
 

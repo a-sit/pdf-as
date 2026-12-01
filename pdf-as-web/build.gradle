@@ -35,6 +35,14 @@ bootJar { enabled = false }
 war { enabled = false }
 bootWar { enabled = true }
 
+publishing {
+    publications {
+        myLibrary {
+            artifact(tasks.named('bootWar'))
+        }
+    }
+}
+
 springBoot {
     buildInfo()
 }

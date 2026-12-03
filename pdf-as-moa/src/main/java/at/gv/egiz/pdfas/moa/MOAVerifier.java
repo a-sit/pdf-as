@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.moa;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
 import lombok.NonNull;
 import java.util.ArrayList;
 import java.util.Date;
@@ -182,7 +183,7 @@ public class MOAVerifier implements IVerifier {
 			}
 			resultList.add(result);
 		} catch (Throwable e) {
-			log.warn("Verification failed", e);
+			log.warn("Verification failed", nonFatalOrThrow(e));
 			throw new PdfAsException("error.pdf.verify.02", e);
 		}
 		return resultList;

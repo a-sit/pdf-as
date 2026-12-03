@@ -3,9 +3,9 @@ package at.gv.egiz.pdfas.lib.impl.signing.pdfbox3
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants
 import at.gv.egiz.pdfas.common.exceptions.PDFASError
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException
-import at.gv.egiz.pdfas.common.exceptions.PdfAsWrappedIOException
-import at.gv.egiz.pdfas.common.exceptions.SLPdfAsException
+import at.gv.egiz.pdfas.common.utils.ByteRange
 import at.gv.egiz.pdfas.common.settings.SignatureProfileSettings
+import at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow
 import at.gv.egiz.pdfas.lib.api.IConfigurationConstants
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter
 import at.gv.egiz.pdfas.lib.impl.ErrorExtractor
@@ -17,8 +17,6 @@ import at.gv.egiz.pdfas.lib.impl.pdfbox3.Positioning
 import at.gv.egiz.pdfas.lib.impl.placeholder.PlaceholderFilter
 import at.gv.egiz.pdfas.lib.impl.placeholder.SignaturePlaceholderData
 import at.gv.egiz.pdfas.lib.impl.signing.IPdfSigner
-import at.gv.egiz.pdfas.lib.impl.signing.PDFASSignatureExtractor
-import at.gv.egiz.pdfas.lib.impl.signing.PDFASSignatureInterface
 import at.gv.egiz.pdfas.lib.impl.stamping.IPDFVisualObject
 import at.gv.egiz.pdfas.lib.impl.stamping.TableFactory
 import at.gv.egiz.pdfas.lib.impl.stamping.ValueResolver
@@ -28,13 +26,11 @@ import at.gv.egiz.pdfas.lib.impl.status.OperationStatus
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature
 import at.knowcenter.wag.egov.egiz.pdf.PositioningInstruction
 import at.knowcenter.wag.egov.egiz.pdf.TablePos
-import iaik.x509.X509Certificate
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.cos.COSArray
 import org.apache.pdfbox.cos.COSDictionary
 import org.apache.pdfbox.cos.COSInteger
 import org.apache.pdfbox.cos.COSName
-import org.apache.pdfbox.cos.COSString
 import org.apache.pdfbox.io.RandomAccessReadBuffer
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
@@ -44,7 +40,6 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement
 import org.apache.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
-import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField
 import org.apache.pdfbox.preflight.PreflightDocument
@@ -62,7 +57,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
+import java.security.cert.X509Certificate
 import java.util.*
 
 private fun makeSignaturePositionImpl(i: PositioningInstruction, o: IPDFVisualObject) =
@@ -74,14 +69,11 @@ private fun makeSignaturePositionImpl(i: PositioningInstruction, o: IPDFVisualOb
         position.width = o.width
     }
 
-object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtractor> {
+object PDFBOXSigner : IPdfSigner<PDFBOXObject> {
     private val logger = LoggerFactory.getLogger(PDFBOXSigner::class.java)
 
-    override fun rewritePlainSignature(plainSignature: ByteArray) =
-        COSString(plainSignature).toHexString().toByteArray()
-
-    override fun buildPDFObject(operationStatus: OperationStatus) =
-        PDFBOXObject(operationStatus)
+    override fun buildPDFObject(operationStatus: OperationStatus, documentData: ByteArray) =
+        PDFBOXObject(operationStatus, documentData)
 
     @Throws(PDFASError::class)
     override fun checkPDFPermissions(pdfObject: PDFBOXObject) {
@@ -101,33 +93,6 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
             }
         }
     }
-
-    class SignatureDataExtractor(
-        private val pdfFilter: String,
-        private val pdfSubFilter: String)
-        : PDFASSignatureExtractor, PDFASSignatureInterface, SignatureInterface {
-
-        override fun getPDFFilter() = pdfFilter
-        override fun getPDFSubFilter() = pdfSubFilter
-
-        private lateinit var signatureData: ByteArray
-        override fun getSignatureData() = signatureData
-
-        /** Called by PDFBox.
-         * We save the data to be signed and return an all-zeros signature (padded by pdfbox).
-         * We splice the actual signature in at a later point.
-         */
-        override fun sign(content: InputStream): ByteArray {
-            signatureData = content.readAllBytes()
-            return byteArrayOf(0)
-        }
-
-    }
-    override fun buildBlindSignaturInterface(
-        certificate: X509Certificate,
-        filter: String,
-        subfilter: String
-    ) = SignatureDataExtractor(filter, subfilter)
 
     private fun findExistingSignature(doc: PDDocument, sigFieldName: String?): PDSignature? =
         doc.documentCatalog.getAcroForm(null)
@@ -151,24 +116,18 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
                 pdfaVersion.toString()
             }
     } catch (e: Throwable) {
-        logger.warn("Failed to determine PDF/A version", e)
+        logger.warn("Failed to determine PDF/A version", nonFatalOrThrow(e))
         null
     }
 
-    private fun logPdfUpdateError(e: Throwable) {
-        if (e is SLPdfAsException && !e.isCriticalError)
-            logger.info("Could not save incremental update", e)
-        else
-            logger.error("Could not save incremental update", e)
-    }
-
     private fun SignatureProfileSettings.calculateBlankAreaForSignature() : Int =
-        runCatching {
+        (try {
             this.getValue(IConfigurationConstants.SIG_RESERVED_SIZE)?.toInt()
-        }.getOrElse {
+        } catch (e: Throwable) {
+            nonFatalOrThrow(e)
             logger.warn("Invalid configuration value for ${IConfigurationConstants.SIG_RESERVED_SIZE} (should be a number), using default")
             null
-        } ?: 0x1000
+        }) ?: 0x1000
 
     private fun prepareTablePosition(nextPlaceholderData: SignaturePlaceholderData?, signatureProfileConfiguration: SignatureProfileConfiguration, signParameterPosParam: String?): TablePos {
         nextPlaceholderData?.tablePos?.let { placeholderTablePos ->
@@ -294,14 +253,15 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
                 signatureField.alternateFieldName = signatureField.partialName
 
         } catch (e: Throwable) {
+            val cause = nonFatalOrThrow(e)
             if (signatureProfileSettings.isPDFUA) {
-                logger.error("Could not create PDF/UA conformant document!", e)
-                throw PdfAsException("error.pdf.sig.pdfua.1", e)
+                logger.error("Could not create PDF/UA conformant document!", cause)
+                throw PdfAsException("error.pdf.sig.pdfua.1", cause)
             } else {
                 if (logger.isDebugEnabled) {
-                    logger.debug("Could not create PDF/UA conformant signature. Reason: {}", e.message, e)
+                    logger.debug("Could not create PDF/UA conformant signature. Reason: {}", cause.message, cause)
                 } else {
-                    logger.info("Could not create PDF/UA conformant signature. Reason: {}", e.message)
+                    logger.info("Could not create PDF/UA conformant signature. Reason: {}", cause.message)
                 }
             }
         }
@@ -331,8 +291,8 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
             } catch (e: IOException) {
                 logger.error("IOException (${e.message}) occurred while validating PDF-A conformance", e)
                 throw PDFASError(ErrorConstants.ERROR_PDF_PROCESSING_FAILED, "Failed validating PDF Document.", e)
-            } catch (e: RuntimeException) {
-                logger.error("RuntimeException occurred while validating PDF-A conformance", e)
+            } catch (e: Throwable) {
+                logger.error("RuntimeException occurred while validating PDF-A conformance", nonFatalOrThrow(e))
                 throw PDFASError(ErrorConstants.ERROR_PDF_PROCESSING_FAILED, "Failed validating PDF Document.", e)
             }
         }
@@ -340,24 +300,22 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
 
     override fun signPDF(
         pdfObject: PDFBOXObject,
-        requestedSignature: RequestedSignature,
-        signer: SignatureDataExtractor
-    ) {
+        requestedSignature: RequestedSignature
+    ): IPdfSigner.SignatureData {
 
         val isAdobeSignatureForm: Boolean
         val doc = pdfObject.document
-        try { SignatureOptions().use { options ->
+        return try { SignatureOptions().use { options ->
             val signature = findExistingSignature(doc, getSignatureFieldNameConfig(pdfObject))
                 .also { isAdobeSignatureForm = (it != null) }
                 ?: PDSignature()
-            signature.setFilter(COSName.getPDFName(signer.pdfFilter))
-            signature.setSubFilter(COSName.getPDFName(signer.pdfSubFilter))
+            signature.setFilter(COSName.getPDFName(requestedSignature.pdfFilter))
+            signature.setSubFilter(COSName.getPDFName(requestedSignature.pdfSubFilter))
             signature.signDate = Calendar.getInstance()
             logger.debug("Signing at {}", signature.signDate.time)
 
             val nextPlaceholderData: SignaturePlaceholderData? = PlaceholderFilter.checkPlaceholderSignatureLocation(
-                pdfObject, pdfObject.status.settings,
-                pdfObject.status.signParameter.placeHolderId)
+                pdfObject, requestedSignature)
             if (nextPlaceholderData != null) {
                 logger.info("Placeholder data found.")
                 signature.signaturePlaceholderId = nextPlaceholderData.placeholderName
@@ -453,7 +411,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
                 }
             }
 
-            doc.addSignature(signature, signer, options)
+            doc.addSignature(signature, options)
 
             val signatureField =
                 doc.signatureFields
@@ -467,17 +425,28 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
             }
             injectPdfUaContent(doc, signatureField, signatureProfileSettings)
 
-            try {
-                pdfObject.status.signedDocument = ByteArrayOutputStream().also(doc::saveIncremental).toByteArray()
+            val result = try {
+                val preparedDocument = ByteArrayOutputStream()
+                val externalSigning = doc.saveIncrementalForExternalSigning(preparedDocument)
+                val signatureData = externalSigning.content.use { it.readAllBytes() }
+                // Complete the placeholder PDF; the actual signature is spliced in later.
+                externalSigning.setSignature(byteArrayOf(0))
                 if (signatureProfileSettings.isPDFA) {
-                    validatePDFAPreflight(pdfObject.status.signedDocument)
+                    validatePDFAPreflight(preparedDocument.toByteArray())
                 }
-            } catch (e: PdfAsWrappedIOException) {
-                throw e.decoratedException.also(::logPdfUpdateError)
+                val byteRange = signature.byteRange
+                if (byteRange.size != 4) {
+                    throw PDFASError(ErrorConstants.ERROR_PDF_PROCESSING_FAILED,
+                        "Invalid or no byte range in PDF (expected exactly 4 elements)")
+                }
+                IPdfSigner.SignatureData(signatureData,
+                    ByteRange(byteRange[0], byteRange[1], byteRange[2], byteRange[3]))
             } catch (e: Throwable) {
-                throw PDFASError.wrap(ErrorConstants.ERROR_SIG_FINISH_FAILED, e.also(::logPdfUpdateError))
+                logger.error("Could not save incremental update", nonFatalOrThrow(e))
+                throw PDFASError.wrap(ErrorConstants.ERROR_SIG_FINISH_FAILED, e)
             }
             logger.debug("Signature done!")
+            result
         }} catch (e: IOException) {
             throw PDFASError(ErrorConstants.ERROR_SIG_CREATION_FAILED, e).also { logger.warn(it.message, e) }
         }
@@ -485,7 +454,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject, PDFBOXSigner.SignatureDataExtract
 
     override fun generateVisibleSignaturePreview(
         parameter: SignParameter,
-        cert: java.security.cert.X509Certificate,
+        cert: X509Certificate,
         resolution: Int,
         status: OperationStatus,
         requestedSignature: RequestedSignature

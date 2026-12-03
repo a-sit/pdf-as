@@ -23,6 +23,8 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.sigs.pades;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import lombok.NonNull;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -95,18 +97,20 @@ public class PAdESSignerKeystore implements IPlainSigner, PAdESConstants {
 			// Load keystore with default security provider (IAIK)
 			loadKeystore(file, alias, kspassword, keypassword, type, null);
 		} catch (Throwable e) {
+			final Throwable cause = nonFatalOrThrow(e);
 			try {
 				// IAIK Provider seems to have problem with some PKCS12 files..
 				loadKeystore(file, alias, kspassword, keypassword, type,
 						fallBackProvider);
 				logger.warn("Failed to open Keystore with IAIK provider!");
 			} catch (Throwable e1) {
-				logger.error("Keystore IAIK provider error: ", e);
+				final Throwable fallbackCause = nonFatalOrThrow(e1);
+				logger.error("Keystore IAIK provider error: ", cause);
 				logger.error("Keystore " + fallBackProvider
-						+ " provider error: ", e1);
+						+ " provider error: ", fallbackCause);
 
-				val x = PDFASError.wrap(PDFASError.ERROR_SIG_FAILED_OPEN_KS, e1);
-				x.addSuppressed(e);
+				val x = PDFASError.wrap(PDFASError.ERROR_SIG_FAILED_OPEN_KS, fallbackCause);
+				x.addSuppressed(cause);
 				throw x;
 			}
 		}
@@ -140,7 +144,7 @@ public class PAdESSignerKeystore implements IPlainSigner, PAdESConstants {
 		return cert;
 	}
 
-	 public byte[] sign(byte[] input, int[] byteRange, SignParameter parameter,
+	 public byte[] sign(byte[] input, ByteRange byteRange, SignParameter parameter,
 	      RequestedSignature requestedSignature) throws PdfAsException {
 	    try {
 	      logger.info("Creating PAdES signature.");

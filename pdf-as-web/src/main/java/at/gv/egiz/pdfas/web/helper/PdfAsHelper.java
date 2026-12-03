@@ -867,22 +867,15 @@ public class PdfAsHelper {
             } else if (slConnector instanceof SL20Connector) {                
                 //convert byte range
                 
-                int[] exclude_range = PDFUtils.buildExcludeRange(statusRequest.getSignatureDataByteRange());
+                int[] exclude_range = statusRequest.getSignatureDataByteRange().toExcludedRange();
                 log.info("Exclude Byte Range: " + exclude_range[0] + " " + exclude_range[1]);
                 
                 List<JsonElement> byteRanges = new ArrayList<JsonElement>();
-                if (statusRequest.getSignatureDataByteRange().length % 2 != 0) {
-                    log.warn("ByteRange is not a set of pairs. Something is maybe suspect");
-                    
-                }
                 
-                for (int i=0; i<exclude_range.length/2; i++) {
-                    JsonArray el = new JsonArray();
-                    el.add(exclude_range[2*i]);
-                    el.add(exclude_range[2*i + 1]);
-                    byteRanges.add(el);
-                                        
-                }
+                JsonArray el = new JsonArray();
+                el.add(exclude_range[0]);
+                el.add(exclude_range[1]);
+                byteRanges.add(el);
                     
                 
                 java.security.cert.X509Certificate x5cEnc = null;
@@ -894,7 +887,7 @@ public class PdfAsHelper {
                 if (pack.getRequestType().getPAdESFlag() != null)
                     padesCompatibel = pack.getRequestType().getPAdESFlag();
                 
-                byte[] data = PDFUtils.blackOutSignature(statusRequest.getSignatureData(), 
+                byte[] data = PDFUtils.restoreUnsignedDocument(statusRequest.getSignatureData(),
                         statusRequest.getSignatureDataByteRange());
                 JsonObject createCAdESSigParams;
                 if(data.length>20000000) {
@@ -997,7 +990,7 @@ public class PdfAsHelper {
               log.debug("Find additional file, restarting signing process again ... ");              
               StatusRequest.Stage1 nextStatusRequest1 = initializeSigningContextForNewDocument(request, connector, pdfAsRequest);
               StatusRequest.Stage2 nextStatusRequest2 = nextStatusRequest1.setCertificate(
-                  statusRequest.getRequestedSignature().getCertificate().getEncoded(),
+                  result.getSignerCertificate().getEncoded(),
                       statusRequest.getSignParameter().getPlainSigner().getPDFFilter(),
                       statusRequest.getSignParameter().getPlainSigner().getPDFSubFilter());
 

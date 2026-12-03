@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.sigs.pades;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import lombok.NonNull;
 import iaik.x509.X509Certificate;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
@@ -49,7 +50,7 @@ public class PAdESSigner implements IPlainSigner, PAdESConstants {
 		return this.plainSigner.getCertificate(parameter);
 	}
 
-	public byte[] sign(byte[] input, int[] byteRange, SignParameter parameter
+	public byte[] sign(byte[] input, ByteRange byteRange, SignParameter parameter
 			, RequestedSignature requestedSignature) throws PdfAsException {
 		return this.plainSigner.sign(input, byteRange, parameter, requestedSignature);
 	}

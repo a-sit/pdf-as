@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.sl.util;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import iaik.x509.X509Certificate;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
@@ -30,5 +31,5 @@ import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 
 public interface ISignatureConnector {
 	public X509Certificate getCertificate(SignParameter parameter) throws PdfAsException;
-    public byte[] sign(byte[] input, int[] byteRange, SignParameter parameter, RequestedSignature requestedSignature) throws PdfAsException;
+    public byte[] sign(byte[] input, ByteRange byteRange, SignParameter parameter, RequestedSignature requestedSignature) throws PdfAsException;
 }

@@ -32,8 +32,8 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import at.gv.egiz.pdfas.common.exceptions.PDFIOException;
 import at.gv.egiz.pdfas.common.utils.PDFUtils;
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.lib.api.IConfigurationConstants;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.sl.schema.Base64OptRefContentType;
@@ -84,7 +84,7 @@ public abstract class BaseSLConnector implements ISLConnector,
 	}
 
 	public @NonNull RequestPackage createCMSRequest(byte[] signatureData,
-			int[] byteRange, SignParameter parameter) throws PDFIOException {
+			@NonNull ByteRange byteRange, SignParameter parameter) {
 		boolean base64 = true;
 		String requestType = parameter.getConfiguration().getValue(
 				SL_REQUEST_TYPE);
@@ -95,9 +95,8 @@ public abstract class BaseSLConnector implements ISLConnector,
 				base64 = false;
 			}
 		}
-		byte[] data = PDFUtils.blackOutSignature(signatureData, byteRange);
 		RequestPackage pack = new RequestPackage();
-		int[] exclude_range = PDFUtils.buildExcludeRange(byteRange);
+		int[] exclude_range = byteRange.toExcludedRange();
 		logger.debug("Exclude Byte Range: " + exclude_range[0] + " "
 				+ exclude_range[1]);
 
@@ -108,6 +107,7 @@ public abstract class BaseSLConnector implements ISLConnector,
 		Base64OptRefContentType base64OptRefContentType = new Base64OptRefContentType();
 
 		if (base64) {
+			byte[] data = PDFUtils.restoreUnsignedDocument(signatureData, byteRange);
 			base64OptRefContentType.setBase64Content(data);
 		} else {
 			base64OptRefContentType.setReference("formdata:fileupload");
@@ -119,15 +119,13 @@ public abstract class BaseSLConnector implements ISLConnector,
 		CMSDataObjectRequiredMetaType cmsDataObjectRequiredMetaType = new CMSDataObjectRequiredMetaType();
 		cmsDataObjectRequiredMetaType.setMetaInfo(metaInfoType);
 		cmsDataObjectRequiredMetaType.setContent(base64OptRefContentType);
-		if (byteRange.length > 0) {
-			ExcludedByteRangeType excludeByteRange = new ExcludedByteRangeType();
-			excludeByteRange.setFrom(new BigInteger(String
-					.valueOf(exclude_range[0])));
-			excludeByteRange.setTo(new BigInteger(String
-					.valueOf(exclude_range[1])));
-			cmsDataObjectRequiredMetaType
-					.setExcludedByteRange(excludeByteRange);
-		}
+		ExcludedByteRangeType excludeByteRange = new ExcludedByteRangeType();
+		excludeByteRange.setFrom(new BigInteger(String
+				.valueOf(exclude_range[0])));
+		excludeByteRange.setTo(new BigInteger(String
+				.valueOf(exclude_range[1])));
+		cmsDataObjectRequiredMetaType
+				.setExcludedByteRange(excludeByteRange);
 
 		// == CreateCMSSignatureRequestType
 

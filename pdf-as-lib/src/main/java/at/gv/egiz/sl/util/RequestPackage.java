@@ -24,28 +24,12 @@
 package at.gv.egiz.sl.util;
 
 import at.gv.egiz.sl.schema.CreateCMSSignatureRequestType;
+import at.gv.egiz.pdfas.common.utils.ByteRange;
+import lombok.Getter;
+import lombok.Setter;
 
 public class RequestPackage {
-	private CreateCMSSignatureRequestType requestType;
-	private byte[] signatureData;
-	private int[] byteRange;
-
-	public CreateCMSSignatureRequestType getRequestType() {
-		return requestType;
-	}
-	public void setRequestType(CreateCMSSignatureRequestType requestType) {
-		this.requestType = requestType;
-	}
-	public byte[] getSignatureData() {
-		return signatureData;
-	}
-	public void setSignatureData(byte[] signatureData) {
-		this.signatureData = signatureData;
-	}
-	public int[] getByteRange() {
-		return byteRange;
-	}
-	public void setByteRange(int[] byteRange) {
-		this.byteRange = byteRange;
-	}
+	@Getter @Setter private CreateCMSSignatureRequestType requestType;
+	@Getter @Setter private byte[] signatureData;
+	@Getter @Setter private ByteRange byteRange;
 }

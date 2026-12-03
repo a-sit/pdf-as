@@ -49,7 +49,6 @@ import org.slf4j.LoggerFactory;
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants;
 import at.gv.egiz.pdfas.common.exceptions.PDFIOException;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
-import at.gv.egiz.pdfas.common.exceptions.PdfAsWrappedIOException;
 import at.gv.egiz.pdfas.common.exceptions.SLPdfAsException;
 import at.gv.egiz.pdfas.common.utils.PDFUtils;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
@@ -151,7 +150,7 @@ public class BKUSLConnector extends BaseSLConnector {
 
 			if (pack != null && pack.getSignatureData() != null) {
 				entityBuilder.addBinaryBody("fileupload", PDFUtils
-						.blackOutSignature(pack.getSignatureData(),
+						.restoreUnsignedDocument(pack.getSignatureData(),
 								pack.getByteRange()));
 			}
 			post.setEntity(entityBuilder.build());
@@ -198,8 +197,6 @@ public class BKUSLConnector extends BaseSLConnector {
 
 			logger.trace(result.toString());
 			return result.toString();
-		} catch (PDFIOException e) {
-			throw new PdfAsWrappedIOException(e);
 		} finally {
 			if (client != null) {
 				client.close();

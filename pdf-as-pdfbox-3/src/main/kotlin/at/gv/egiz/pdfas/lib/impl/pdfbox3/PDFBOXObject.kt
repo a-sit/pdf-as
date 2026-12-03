@@ -16,14 +16,11 @@ import java.nio.file.Path
 class PDFBOXObject(status: OperationStatus, val document: PDDocument) : PDFObject(status) {
     companion object { private val logger = LoggerFactory.getLogger(PDFBOXObject::class.java) }
     public val settings get() = status.settings
-    constructor(status: OperationStatus) : this(status,
-        requireNotNull(status.originalDocument) { "No original document supplied for PDF processing" }
-            .inputStream.use { it.readAllBytes() }.let { bytes ->
-                synchronized(PDDocument::class.java) {
-                    // TODO: can we somehow make this leverage random access
-                    Loader.loadPDF(bytes)
-                }
-            }
+    constructor(status: OperationStatus, documentData: ByteArray) : this(status,
+        synchronized(PDDocument::class.java) {
+            // TODO: can we somehow make this leverage random access
+            Loader.loadPDF(documentData)
+        }
     )
 
     override fun close() = document.close()

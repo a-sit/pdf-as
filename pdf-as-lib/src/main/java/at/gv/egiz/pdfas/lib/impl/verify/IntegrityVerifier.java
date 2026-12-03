@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.verify;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
 import lombok.NonNull;
 import java.io.ByteArrayInputStream;
 import java.security.SignatureException;
@@ -87,6 +88,7 @@ public class IntegrityVerifier implements IVerifier {
 									throw new SignatureException("Signature ERROR certificate missmatch");
 								}
 							} catch (Throwable e) {
+								nonFatalOrThrow(e);
 								logger.error("Signature ERROR wrong encoding for ESSCertIDv2, misbehaving Signature Backend?");
 
 								throw new SignatureException("Signature ERROR wrong encoding for ESSCertIDv2");
@@ -106,9 +108,9 @@ public class IntegrityVerifier implements IVerifier {
 								throw new SignatureException("Signature ERROR certificate missmatch");
 							}
 						} catch (Throwable e) {
+							final Throwable cause = nonFatalOrThrow(e);
 							logger.error("Signature ERROR wrong encoding for ESSCertIDv2, misbehaving Signature Backend?");
-
-							throw new SignatureException("Signature ERROR wrong encoding for ESSCertIDv2", e);
+							throw new SignatureException("Signature ERROR wrong encoding for ESSCertIDv2", cause);
 						}
 					}
 
@@ -156,7 +158,7 @@ public class IntegrityVerifier implements IVerifier {
 
 			return result;
 		} catch (Throwable e) {
-			throw new PdfAsException("error.pdf.verify.02", e);
+			throw new PdfAsException("error.pdf.verify.02", nonFatalOrThrow(e));
 		}
 	}
 

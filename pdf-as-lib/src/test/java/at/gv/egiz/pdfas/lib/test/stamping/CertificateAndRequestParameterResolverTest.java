@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Vector;
 import java.util.stream.Collectors;
 
-import at.gv.egiz.pdfas.lib.api.Configuration;
 import at.gv.egiz.pdfas.lib.impl.configuration.ConfigurationImpl;
 import kotlin.NotImplementedError;
 import org.junit.Before;
@@ -39,7 +38,7 @@ public class CertificateAndRequestParameterResolverTest {
   @Before
   public void initialize() throws PDFASError {
     SignParameter signParams = new SignParameterImpl(new ConfigurationImpl(buildDummySettings()), null, null);
-    pdfObject = new PDFObject(new OperationStatus(signParams, null)) {
+    pdfObject = new PDFObject(new OperationStatus(signParams)) {
       @Override public void close() { }
       @Override public @NonNull String getPDFVersion() { return "1.7"; }
     };

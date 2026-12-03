@@ -3,7 +3,6 @@ package at.gv.egiz.pdfas.lib.impl.verify.pdfbox3
 import at.gv.egiz.pdfas.lib.api.ByteArrayDataSource
 import at.gv.egiz.pdfas.lib.api.PdfAs
 import at.gv.egiz.pdfas.lib.api.PdfAsFactory
-import at.gv.egiz.pdfas.lib.api.sign.SignParameter
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore
 import org.junit.Assert
@@ -14,7 +13,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.BlockJUnit4ClassRunner
 import org.zeroturnaround.zip.ZipUtil
-import java.io.ByteArrayOutputStream
 import java.security.KeyStore
 
 @RunWith(BlockJUnit4ClassRunner::class)
@@ -80,7 +78,7 @@ class PDFBox2To3Test {
         Assert.assertEquals(1, verificationResult.size)
         verificationResult[0].let {
             Assert.assertTrue(it.isVerificationDone)
-            Assert.assertEquals(it.signerCertificate, getKeystoreSigner("test-key").getCertificate(null))
+            Assert.assertEquals(it.signerCertificate, getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)))
         }
     }
 }

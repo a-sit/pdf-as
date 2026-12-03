@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.api
 
+import at.gv.egiz.pdfas.common.utils.ByteRange
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException
 import at.gv.egiz.pdfas.lib.api.sign.IAsyncSigner
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter
@@ -17,19 +18,19 @@ import java.io.OutputStream
 suspend fun PdfAs.signSuspend(param: SignParameter, document: DataSource, signer: IAsyncSigner, output: OutputStream): SignResult {
     if (signer !is ISuspendingSigner) return signAsync(param, document, signer, output).await()
     this as PdfAsImpl
-    val state = startSign(param, document)
-    try {
-        return state.run {
-            val data = signer.getCertificateDataSuspend(signParameter)
-            setCertificate(data.cert, data.pdfFilter, data.pdfSubFilter)
-        }.run {
-            setSignature(signer.signSuspend(signatureData, signatureDataByteRange, signParameter, requestedSignature))
-        }.run {
-            finishSign(output)
-        }
-    } catch (x: Exception) {
-        throw ErrorExtractor.searchPdfAsError(x, state.status)
+    val state1 = startSign(param, document)
+    val data = try {
+        signer.getCertificateDataSuspend(state1.signParameter)
+    } catch (x: Throwable) {
+        throw ErrorExtractor.searchPdfAsError(x, state1.status)
     }
+    val state2 = state1.setCertificate(data.cert, data.pdfFilter, data.pdfSubFilter)
+    val signature = try {
+        signer.signSuspend(state2.signatureData, state2.signatureDataByteRange, state2.signParameter, state2.requestedSignature)
+    } catch (x: Throwable) {
+        throw ErrorExtractor.searchPdfAsError(x, state2.status)
+    }
+    return state2.setSignature(signature).finishSign(output)
 }
 
 /** Helper interface for Kotlin consumers. Bridges Kotlin suspend function implementations to Java's [IAsyncSigner]. */
@@ -39,10 +40,10 @@ interface ISuspendingSigner : IAsyncSigner {
     @Throws(PdfAsException::class) suspend fun getCertificateDataSuspend(
         parameter: SignParameter): IAsyncSigner.CertificateData
     @Throws(PdfAsException::class) suspend fun signSuspend(
-        input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature): ByteArray
+        input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature): ByteArray
 
     override fun getCertificateData(parameter: SignParameter) =
         coroutineScope.future { getCertificateDataSuspend(parameter) }.minimalCompletionStage()
-    override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature) =
+    override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature) =
         coroutineScope.future { signSuspend(input, byteRange, parameter, requestedSignature) }.minimalCompletionStage()
 }

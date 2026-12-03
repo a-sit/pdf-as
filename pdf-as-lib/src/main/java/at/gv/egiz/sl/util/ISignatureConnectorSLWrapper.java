@@ -23,6 +23,7 @@
  ******************************************************************************/
 package at.gv.egiz.sl.util;
 
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import iaik.x509.X509Certificate;
 
 import java.security.cert.CertificateException;
@@ -87,7 +88,7 @@ public class ISignatureConnectorSLWrapper implements ISignatureConnector {
 		return certificate;
 	}
 
-	public byte[] sign(byte[] input, int[] byteRange, SignParameter parameter,
+	public byte[] sign(byte[] input, ByteRange byteRange, SignParameter parameter,
 			RequestedSignature requestedSignature) throws PdfAsException {
 		RequestPackage pack = connector.createCMSRequest(input, byteRange,
 				parameter);

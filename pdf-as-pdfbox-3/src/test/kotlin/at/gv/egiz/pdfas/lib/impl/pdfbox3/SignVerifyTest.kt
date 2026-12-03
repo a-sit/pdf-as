@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.pdfbox3
 
+import at.gv.egiz.pdfas.common.utils.ByteRange
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants
 import at.gv.egiz.pdfas.common.exceptions.PDFASError
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException
@@ -29,10 +30,11 @@ import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField
-import org.junit.Assert
+import org.junit.Assert.*
 import org.junit.BeforeClass
 import org.junit.ClassRule
 import org.junit.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.BlockJUnit4ClassRunner
@@ -42,8 +44,11 @@ import org.verapdf.pdfa.flavours.PDFAFlavour
 import org.zeroturnaround.zip.ZipUtil
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.security.KeyStore
 import java.security.cert.CertificateException
+import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
@@ -135,7 +140,7 @@ class SignVerifyTest {
             override val coroutineScope get() = coroutineScope
             override suspend fun getCertificateDataSuspend(parameter: SignParameter) =
                 IAsyncSigner.CertificateData(this@wrapSuspend.getCertificate(parameter), this@wrapSuspend.pdfFilter, this@wrapSuspend.pdfSubFilter)
-            override suspend fun signSuspend(input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature) =
+            override suspend fun signSuspend(input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature) =
                 this@wrapSuspend.sign(input, byteRange, parameter, requestedSignature)
         }
     }
@@ -146,7 +151,7 @@ class SignVerifyTest {
             getKeystoreSigner("test-key").getCertificate(parameter), resolution) as BufferedImage
         val width = preview.width
         val height = preview.height
-        Assert.assertTrue("$label should have positive dimensions", width > 0 && height > 0)
+        assertTrue("$label should have positive dimensions", width > 0 && height > 0)
 
         var contentPixels = 0
         for (y in 0 until height) for (x in 0 until width) {
@@ -158,7 +163,7 @@ class SignVerifyTest {
         }
         val coverage = contentPixels.toDouble() / (width.toDouble() * height)
         // Broad bounds reject blank or solid output without depending on font rasterization.
-        Assert.assertTrue("$label should contain visible content and background; coverage=$coverage",
+        assertTrue("$label should contain visible content and background; coverage=$coverage",
             coverage > 0.01 && coverage < 0.90)
         return preview
     }
@@ -171,9 +176,9 @@ class SignVerifyTest {
             }
             val normal = assertVisiblePreview(parameter, 72)
             val doubled = assertVisiblePreview(parameter, 144)
-            Assert.assertEquals("$profile width should scale with DPI",
+            assertEquals("$profile width should scale with DPI",
                 normal.width * 2.0, doubled.width.toDouble(), 1.0)
-            Assert.assertEquals("$profile height should scale with DPI",
+            assertEquals("$profile height should scale with DPI",
                 normal.height * 2.0, doubled.height.toDouble(), 1.0)
         }
     }
@@ -183,7 +188,7 @@ class SignVerifyTest {
         val parameter = PdfAsFactory.createSignParameter(pdfAs.configuration).apply {
             signatureProfileId = "INVISIBLE"
         }
-        Assert.assertNull(pdfAs.generateVisibleSignaturePreview(parameter,
+        assertNull(pdfAs.generateVisibleSignaturePreview(parameter,
             getKeystoreSigner("test-key").getCertificate(parameter), 72))
     }
 
@@ -195,7 +200,7 @@ class SignVerifyTest {
             Foundries.defaultInstance().createParser(bytes.inputStream(), PDFAFlavour.PDFA_3_B).use { parser ->
                 Foundries.defaultInstance().createValidator(PDFAFlavour.PDFA_3_B, false).use { validator ->
                     val result = validator.validate(parser)
-                    Assert.assertTrue("$label failed veraPDF PDF/A-3b validation: ${result.testAssertions}", result.isCompliant)
+                    assertTrue("$label failed veraPDF PDF/A-3b validation: ${result.testAssertions}", result.isCompliant)
                 }
             }
         }
@@ -217,15 +222,15 @@ class SignVerifyTest {
                 load(it, "password".toCharArray())
             }
         }
-        Assert.assertEquals(ErrorConstants.ERROR_SIG_KEY_PASSWORD_MISSING,
-            Assert.assertThrows(PDFASError::class.java) { PAdESSignerKeystore(keyStore, "test-key", null) }.code)
-        Assert.assertEquals(ErrorConstants.ERROR_SIG_PRIVATE_KEY_MISSING,
-            Assert.assertThrows(PDFASError::class.java) { PAdESSignerKeystore(keyStore, "missing", "password") }.code)
+        assertEquals(ErrorConstants.ERROR_SIG_KEY_PASSWORD_MISSING,
+            assertThrows<PDFASError> { PAdESSignerKeystore(keyStore, "test-key", null) }.code)
+        assertEquals(ErrorConstants.ERROR_SIG_PRIVATE_KEY_MISSING,
+            assertThrows<PDFASError> { PAdESSignerKeystore(keyStore, "missing", "password") }.code)
         val file = tempFolder.newFile().apply {
             outputStream().use { keyStore.store(it, "password".toCharArray()) }
         }
-        Assert.assertEquals(ErrorConstants.ERROR_SIG_KEYSTORE_PASSWORD_MISSING,
-            Assert.assertThrows(PDFASError::class.java) { PAdESSignerKeystore(file.absolutePath, "test-key", null, "password", "PKCS12") }.code)
+        assertEquals(ErrorConstants.ERROR_SIG_KEYSTORE_PASSWORD_MISSING,
+            assertThrows<PDFASError> { PAdESSignerKeystore(file.absolutePath, "test-key", null, "password", "PKCS12") }.code)
     }
 
     @Test
@@ -237,10 +242,10 @@ class SignVerifyTest {
                 if (key == IConfigurationConstants.DEFAULT_SIGNATURE_PROFILE) null else pdfAs.configuration.getValue(key)
         }
         val parameter = PdfAsFactory.createSignParameter(configuration)
-        val error = Assert.assertThrows(PDFASError::class.java) {
+        val error = assertThrows<PDFASError> {
             captureSign(parameter, getInputPdf("align.pdf"), getKeystoreSigner("test-key"))
         }
-        Assert.assertEquals(ErrorConstants.ERROR_SIG_NO_PROFILE, error.code)
+        assertEquals(ErrorConstants.ERROR_SIG_NO_PROFILE, error.code)
     }
 
     @Test
@@ -256,10 +261,10 @@ class SignVerifyTest {
             document.protect(StandardProtectionPolicy("owner", "", permissions))
             document.save(encrypted)
         }
-        val error = Assert.assertThrows(PDFASError::class.java) {
+        val error = assertThrows<PDFASError> {
             captureSign(ByteArrayDataSource(encrypted.toByteArray()), getKeystoreSigner("test-key"))
         }
-        Assert.assertEquals(ErrorConstants.ERROR_SIG_DOCUMENT_PROTECTED, error.code)
+        assertEquals(ErrorConstants.ERROR_SIG_DOCUMENT_PROTECTED, error.code)
     }
 
     @Test
@@ -269,19 +274,21 @@ class SignVerifyTest {
             PdfAsException("error.pdf.sig.02") to ErrorConstants.ERROR_PDF_PROCESSING_FAILED,
             CertificateException("invalid certificate") to ErrorConstants.ERROR_INVALID_CERTIFICATE,
             IllegalStateException("unexpected failure") to ErrorConstants.ERROR_GENERIC,
-            AssertionError("fatal failure") to null,
+            AssertionError("recoverable failure") to ErrorConstants.ERROR_GENERIC,
+            LinkageError("fatal failure") to null,
+            InterruptedException("interrupted") to null,
             CancellationException("cancelled") to null
         )
         for ((failure, expectedCode) in failures) {
             fun checkFailure(actual: Throwable?) {
                 if (expectedCode == null) {
-                    Assert.assertTrue("Expected ${failure.javaClass.name}, got $actual", failure.javaClass.isInstance(actual))
+                    assertSame(failure, actual)
                     return
                 }
-                Assert.assertTrue("Expected PDFASError, got $actual", actual is PDFASError)
+                assertTrue("Expected PDFASError, got $actual", actual is PDFASError)
                 actual as PDFASError
-                Assert.assertEquals(expectedCode, actual.code)
-                if (failure is PDFASError) Assert.assertEquals(failure.message, actual.message)
+                assertEquals(expectedCode, actual.code)
+                if (failure is PDFASError) assertEquals(failure.message, actual.message)
             }
 
             // certificate failure during sync signing
@@ -294,58 +301,160 @@ class SignVerifyTest {
             val certificate = CompletableFuture<IAsyncSigner.CertificateData>()
             val asyncSigner = object : IAsyncSigner {
                 override fun getCertificateData(parameter: SignParameter) = certificate
-                override fun sign(input: ByteArray, byteRange: IntArray, parameter: SignParameter, requestedSignature: RequestedSignature): CompletableFuture<ByteArray> =
+                override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter, requestedSignature: RequestedSignature): CompletableFuture<ByteArray> =
                     error("Certificate lookup should fail")
             }
             val result = pdfAs.signAsync(PdfAsFactory.createSignParameter(pdfAs.configuration),
                 getInputPdf("align.pdf"), asyncSigner, ByteArrayOutputStream()).toCompletableFuture()
-            Assert.assertFalse(result.isDone)
+            assertFalse(result.isDone)
             certificate.completeExceptionally(failure)
-            checkFailure(Assert.assertThrows(CompletionException::class.java) { result.join() }.cause)
+            checkFailure(assertThrows<CompletionException> { result.join() }.cause)
+
+            val immediateAsyncSigner = object : IAsyncSigner by asyncSigner {
+                override fun getCertificateData(parameter: SignParameter): CompletableFuture<IAsyncSigner.CertificateData> = throw failure
+            }
+            val immediateResult = pdfAs.signAsync(PdfAsFactory.createSignParameter(pdfAs.configuration),
+                getInputPdf("align.pdf"), immediateAsyncSigner, ByteArrayOutputStream()).toCompletableFuture()
+            checkFailure(assertThrows<CompletionException> { immediateResult.join() }.cause)
 
             // certificate failure during suspend signing
             checkFailure(runCatching {
                 pdfAs.signSuspend(PdfAsFactory.createSignParameter(pdfAs.configuration),
                     getInputPdf("align.pdf"), signer.wrapSuspend(), ByteArrayOutputStream())
             }.exceptionOrNull())
+
+            val signatureSigner = object : IPlainSigner by getKeystoreSigner("test-key") {
+                override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter,
+                                  requestedSignature: RequestedSignature): ByteArray = throw failure
+            }
+            checkFailure(runCatching { captureSign(getInputPdf("align.pdf"), signatureSigner) }.exceptionOrNull())
+            for (immediate in listOf(false, true)) {
+                val signature = CompletableFuture<ByteArray>()
+                val asyncSignatureSigner = object : IAsyncSigner {
+                    override fun getCertificateData(parameter: SignParameter) = CompletableFuture.completedFuture(
+                        IAsyncSigner.CertificateData(signatureSigner.getCertificate(parameter), signatureSigner.pdfFilter, signatureSigner.pdfSubFilter))
+                    override fun sign(input: ByteArray, byteRange: ByteRange, parameter: SignParameter,
+                                      requestedSignature: RequestedSignature): CompletableFuture<ByteArray> {
+                        if (immediate) throw failure
+                        return signature
+                    }
+                }
+                val signatureResult = pdfAs.signAsync(PdfAsFactory.createSignParameter(pdfAs.configuration),
+                    getInputPdf("align.pdf"), asyncSignatureSigner, ByteArrayOutputStream()).toCompletableFuture()
+                if (!immediate) {
+                    assertFalse(signatureResult.isDone)
+                    signature.completeExceptionally(failure)
+                }
+                checkFailure(assertThrows<CompletionException> { signatureResult.join() }.cause)
+            }
+            checkFailure(runCatching {
+                pdfAs.signSuspend(PdfAsFactory.createSignParameter(pdfAs.configuration),
+                    getInputPdf("align.pdf"), signatureSigner.wrapSuspend(), ByteArrayOutputStream())
+            }.exceptionOrNull())
         }
+    }
+
+    @Test
+    fun earlierStagesRemainReusable() {
+        val input = getInputPdf("align.pdf")
+        var sourceAvailable = true
+        val source = object : DataSource by input {
+            override fun getInputStream(): InputStream {
+                if (!sourceAvailable) throw IOException("Source unavailable")
+                return input.inputStream
+            }
+        }
+
+        val parameter = PdfAsFactory.createSignParameter(pdfAs.configuration)
+        val signer = getKeystoreSigner("test-key")
+        val certificate = signer.getCertificate(parameter)
+        val stage1 = pdfAs.startSign(parameter, source)
+        sourceAvailable = false
+
+        val stage2 = stage1.setCertificate(
+            certificate, signer.pdfFilter, signer.pdfSubFilter)
+        val signature = signer.sign(
+            stage2.signatureData, stage2.signatureDataByteRange,
+            stage2.signParameter, stage2.requestedSignature)
+        val stage3 = stage2.setSignature(signature)
+
+        val otherCertificate = javaClass.getResourceAsStream(
+            "/data/other-signing-certificate.cer"
+        ).use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it)
+                as X509Certificate
+        }
+        val preparedAgain = stage1.setCertificate(
+            otherCertificate, signer.pdfFilter, signer.pdfSubFilter)
+        assertArrayEquals(
+            otherCertificate.encoded,
+            preparedAgain.requestedSignature.certificate.encoded)
+
+        for (stage in listOf(stage3, stage2.setSignature(signature), stage3)) {
+            val output = ByteArrayOutputStream()
+            val result = stage.finishSign(output)
+            assertArrayEquals(certificate.encoded, result.signerCertificate.encoded)
+            assertTrue(
+                doVerify(ByteArrayDataSource(output.toByteArray()))
+                    .single().isVerificationDone)
+        }
+    }
+
+    @Test
+    fun oversizedSignaturePreservesSigningInput() {
+        val configuration = pdfAs.configuration.apply {
+            setValue("sig_obj.INVISIBLE.signatureSize", "1")
+        }
+        val parameter = PdfAsFactory.createSignParameter(configuration).apply {
+            signatureProfileId = "INVISIBLE"
+        }
+        val signer = getKeystoreSigner("test-key")
+        val state2 = pdfAs.startSign(parameter, getInputPdf("align.pdf"))
+            .setCertificate(signer.getCertificate(parameter), signer.pdfFilter, signer.pdfSubFilter)
+        val input = state2.signatureData.copyOf()
+        val byteRange = state2.signatureDataByteRange
+        val signature = signer.sign(input, byteRange, parameter, state2.requestedSignature)
+        assertEquals(ErrorConstants.ERROR_PDF_PROCESSING_FAILED,
+            assertThrows<PDFASError> { state2.setSignature(signature) }.code)
+        assertArrayEquals(input, state2.signatureData)
+        assertEquals(byteRange, state2.signatureDataByteRange)
     }
 
     @Test
     fun signVerify() {
         val signedPdf = captureSign(getInputPdf("align.pdf"), getKeystoreSigner("test-key"))
         val verificationResult = doVerify(ByteArrayDataSource(signedPdf))
-        Assert.assertEquals(1, verificationResult.size)
+        assertEquals(1, verificationResult.size)
         verificationResult[0].let {
-            Assert.assertTrue(it.isVerificationDone)
-            Assert.assertEquals(getKeystoreSigner("test-key").getCertificate(null), it.signerCertificate)
+            assertTrue(it.isVerificationDone)
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
         }
     }
 
     @Test
     fun signFlatTreePdfWithoutParentTreeNextKey() {
         val input = getInputPdf("platzhalter_en_de_test.pdf") {
-            Assert.assertFalse(documentCatalog.structureTreeRoot.cosObject.containsKey(COSName.PARENT_TREE_NEXT_KEY))
+            assertFalse(documentCatalog.structureTreeRoot.cosObject.containsKey(COSName.PARENT_TREE_NEXT_KEY))
         }
         val output = captureSign(input, getKeystoreSigner("test-key"))
         Loader.loadPDF(output).use { document ->
-            Assert.assertEquals(1, document.signatureFields.single().widgets.single().structParent)
-            Assert.assertEquals(2, document.documentCatalog.structureTreeRoot.parentTreeNextKey)
+            assertEquals(1, document.signatureFields.single().widgets.single().structParent)
+            assertEquals(2, document.documentCatalog.structureTreeRoot.parentTreeNextKey)
         }
-        Assert.assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
     }
 
     @Test
     fun signNestedTreePdfWithoutParentTreeNextKey() {
         val input = getInputPdf("align-parent-tree-no-next-key-nested.pdf") {
-            Assert.assertFalse(documentCatalog.structureTreeRoot.cosObject.containsKey(COSName.PARENT_TREE_NEXT_KEY))
+            assertFalse(documentCatalog.structureTreeRoot.cosObject.containsKey(COSName.PARENT_TREE_NEXT_KEY))
         }
         val output = captureSign(input, getKeystoreSigner("test-key"))
         Loader.loadPDF(output).use { document ->
-            Assert.assertEquals(1, document.signatureFields.single().widgets.single().structParent)
-            Assert.assertEquals(2, document.documentCatalog.structureTreeRoot.parentTreeNextKey)
+            assertEquals(1, document.signatureFields.single().widgets.single().structParent)
+            assertEquals(2, document.documentCatalog.structureTreeRoot.parentTreeNextKey)
         }
-        Assert.assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
     }
 
     @Test
@@ -354,7 +463,7 @@ class SignVerifyTest {
             isPlaceHolderSearchEnabled = true
             configuration.setValue(IConfigurationConstants.PLACEHOLDER_SEARCH_ENABLED, "true")
         }
-        Assert.assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
     }
 
     @Test
@@ -365,10 +474,10 @@ class SignVerifyTest {
             configuration.setValue(IConfigurationConstants.PLACEHOLDER_SEARCH_ENABLED, "true")
         }
         val verificationResult = doVerify(ByteArrayDataSource(signedPdf))
-        Assert.assertEquals(1, verificationResult.size)
+        assertEquals(1, verificationResult.size)
         verificationResult[0].let {
-            Assert.assertTrue(it.isVerificationDone)
-            Assert.assertEquals(getKeystoreSigner("test-key").getCertificate(null), it.signerCertificate)
+            assertTrue(it.isVerificationDone)
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
         }
     }
 
@@ -378,10 +487,10 @@ class SignVerifyTest {
             captureSignSuspend(getInputPdf("align.pdf"), getKeystoreSigner("test-key").wrapSuspend())
         }
         val verificationResult = doVerify(ByteArrayDataSource(signedPdf))
-        Assert.assertEquals(1, verificationResult.size)
+        assertEquals(1, verificationResult.size)
         verificationResult[0].let {
-            Assert.assertTrue(it.isVerificationDone)
-            Assert.assertEquals(getKeystoreSigner("test-key").getCertificate(null), it.signerCertificate)
+            assertTrue(it.isVerificationDone)
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
         }
     }
 
@@ -403,19 +512,19 @@ class SignVerifyTest {
             val acroForm = requireNotNull(document.documentCatalog.getAcroForm(null))
             val signatureFields = acroForm.fields.filterIsInstance<PDSignatureField>()
 
-            Assert.assertEquals("Wrong field count",
+            assertEquals("Wrong field count",
                 originalFieldCount + 1, acroForm.fields.size)
-            Assert.assertEquals("Signature field missing",
+            assertEquals("Signature field missing",
                 1, signatureFields.size
             )
 
             val signatureField = signatureFields.single()
 
-            Assert.assertNotNull("Signature value missing", signatureField.signature)
+            assertNotNull("Signature value missing", signatureField.signature)
 
             val annotations = document.pages.flatMap { it.annotations }
 
-            Assert.assertTrue(
+            assertTrue(
                 "Signature widget missing",
                 signatureField.widgets.any { widget ->
                     annotations.any { annotation ->
@@ -437,8 +546,8 @@ class SignVerifyTest {
                 .map { it.fullyQualifiedName }
         }
 
-        Assert.assertEquals("expected two signature fields", 2, fieldNames.size)
-        Assert.assertEquals(
+        assertEquals("expected two signature fields", 2, fieldNames.size)
+        assertEquals(
             "signature field names must be unique, but were $fieldNames",
             fieldNames.size, fieldNames.toSet().size
         )
@@ -450,14 +559,14 @@ class SignVerifyTest {
         val result = doVerify(getInputPdf("existing-acroform.pdf")) {
             whichSignature = -2
         }
-        Assert.assertTrue(result.isEmpty())
+        assertTrue(result.isEmpty())
     }
 
     /** the provided pdf has the signature field as a direct field, rather than the more common indirect fields */
     @Test
     fun directSignatureField() {
         val result = doVerify((getInputPdf("align-signed-direct.pdf")))
-        Assert.assertEquals(1, result.size)
+        assertEquals(1, result.size)
     }
 
     @Test
@@ -472,9 +581,9 @@ class SignVerifyTest {
             configuration.setValue(IConfigurationConstants.SIGNATURE_FIELD_NAME, fieldName)
         }
         Loader.loadPDF(output).use { document ->
-            Assert.assertEquals(fieldName, document.signatureFields.single().alternateFieldName)
+            assertEquals(fieldName, document.signatureFields.single().alternateFieldName)
         }
-        Assert.assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
     }
 
     @Test
@@ -490,10 +599,10 @@ class SignVerifyTest {
             configuration.setValue(IConfigurationConstants.SIGNATURE_FIELD_NAME, fieldName)
         }
         Loader.loadPDF(output).use { document ->
-            Assert.assertEquals("Signing must reuse the existing nested field", 1, document.signatureFields.size)
+            assertEquals("Signing must reuse the existing nested field", 1, document.signatureFields.size)
             val field = document.documentCatalog.getAcroForm(null)
                 .getField("group.approval") as PDSignatureField
-            Assert.assertNotNull("The existing nested field must be signed", field.signature)
+            assertNotNull("The existing nested field must be signed", field.signature)
         }
     }
 
@@ -507,7 +616,7 @@ class SignVerifyTest {
             val field = doc.documentCatalog.getAcroForm(null)
                 .getField(fieldName) as PDSignatureField
 
-            Assert.assertNotNull(field.signature)
+            assertNotNull(field.signature)
         }
     }
 
@@ -516,8 +625,8 @@ class SignVerifyTest {
         val output = captureSign(getInputPdf("signed-without-fixup.pdf"), getKeystoreSigner("test-key"))
         Loader.loadPDF(output).use { doc ->
             val acroForm = requireNotNull(doc.documentCatalog.getAcroForm(null))
-            Assert.assertFalse(acroForm.cosObject.containsKey(COSName.DA))
-            Assert.assertNotEquals(true, acroForm.defaultResources?.fontNames?.any())
+            assertFalse(acroForm.cosObject.containsKey(COSName.DA))
+            assertNotEquals(true, acroForm.defaultResources?.fontNames?.any())
         }
     }
 
@@ -527,21 +636,21 @@ class SignVerifyTest {
             val output = captureSign(getInputPdf(pdfName), getKeystoreSigner("test-key")) {
                 signatureProfileId = "INVISIBLE"
             }
-            Assert.assertTrue(doVerify(ByteArrayDataSource(output)) {
+            assertTrue(doVerify(ByteArrayDataSource(output)) {
                 whichSignature = 1
             }.single().isVerificationDone)
 
-            val error = Assert.assertThrows(PDFASError::class.java) {
+            val error = assertThrows<PDFASError> {
                 doVerify(ByteArrayDataSource(output))
             }
-            Assert.assertEquals(PDFASError.ERROR_PDF_PROCESSING_FAILED, error.code)
-            Assert.assertEquals(MessageResolver.resolveMessage("error.pdf.verify.01"), error.info)
+            assertEquals(PDFASError.ERROR_PDF_PROCESSING_FAILED, error.code)
+            assertEquals(MessageResolver.resolveMessage("error.pdf.verify.01"), error.info)
         }
     }
 
     @Test
     fun unsupportedSignatureFilter() {
         val result = doVerify(getInputPdf("unsupported-filter.pdf"))
-        Assert.assertTrue(result.isEmpty())
+        assertTrue(result.isEmpty())
     }
 }

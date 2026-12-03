@@ -27,7 +27,8 @@ import java.awt.Image;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.security.cert.CertificateException;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -35,12 +36,11 @@ import java.util.concurrent.CompletionStage;
 
 import at.gv.egiz.pdfas.lib.api.sign.IAsyncSigner;
 import at.gv.egiz.pdfas.lib.api.sign.IPlainSigner;
+import at.gv.egiz.pdfas.common.utils.ByteRange;
 import jakarta.activation.DataSource;
 import lombok.NonNull;
+import lombok.extern.slf4j.Slf4j;
 import lombok.val;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
@@ -60,29 +60,25 @@ import at.gv.egiz.pdfas.lib.impl.backend.BackendLoader;
 import at.gv.egiz.pdfas.lib.impl.configuration.ConfigurationImpl;
 import at.gv.egiz.pdfas.lib.impl.preprocessor.PreProcessorLoader;
 import at.gv.egiz.pdfas.lib.impl.signing.IPdfSigner;
-import at.gv.egiz.pdfas.lib.impl.signing.PDFASSignatureExtractor;
 import at.gv.egiz.pdfas.lib.impl.status.OperationStatus;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 import at.gv.egiz.pdfas.lib.settings.Settings;
 import at.gv.egiz.pdfas.lib.util.SignatureUtils;
 import at.gv.egiz.sl.util.BKUHeader;
-import iaik.x509.X509Certificate;
 
+@Slf4j
 public class PdfAsImpl implements PdfAs, IConfigurationConstants,
     ErrorConstants {
-
-  private static final @NonNull Logger logger = LoggerFactory
-      .getLogger(PdfAsImpl.class);
 
   private final @NonNull ISettings settings;
 
   public PdfAsImpl(@NonNull File cfgFile) {
-    logger.debug("Initializing PDF-AS with config: " + cfgFile.getPath());
+    log.debug("Initializing PDF-AS with config: {}", cfgFile.getPath());
     this.settings = new Settings(cfgFile);
   }
 
   public PdfAsImpl(@NonNull ISettings cfgObject) {
-    logger.info("Initializing PDF-AS with config: "
+    log.info("Initializing PDF-AS with config: "
         + cfgObject.getClass().getName());
     this.settings = cfgObject;
   }
@@ -112,18 +108,26 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
   @Override
   public @NonNull SignResult sign(@NonNull SignParameter parameter, @NonNull DataSource document, @NonNull IPlainSigner signer, @NonNull OutputStream output) throws PDFASError {
     val state1 = startSign(parameter, document);
+    final X509Certificate certificate;
+    final String pdfFilter;
+    final String pdfSubFilter;
     try {
-      val state2 = state1.setCertificate(
-          signer.getCertificate(state1.getSignParameter()),
-          signer.getPDFFilter(), signer.getPDFSubFilter());
-      val state3 = state2.setSignature(
-          signer.sign(
-              state2.getSignatureData(), state2.getSignatureDataByteRange(),
-              state2.getSignParameter(), state2.getRequestedSignature()));
-      return state3.finishSign(output);
-    } catch (final Exception e) {
+      certificate = signer.getCertificate(state1.getSignParameter());
+      pdfFilter = signer.getPDFFilter();
+      pdfSubFilter = signer.getPDFSubFilter();
+    } catch (final Throwable e) {
       throw ErrorExtractor.searchPdfAsError(e, state1.getStatus());
     }
+    val state2 = state1.setCertificate(certificate, pdfFilter, pdfSubFilter);
+    final byte[] signature;
+    try {
+      signature = signer.sign(
+          state2.getSignatureData(), state2.getSignatureDataByteRange(),
+          state2.getSignParameter(), state2.getRequestedSignature());
+    } catch (final Throwable e) {
+      throw ErrorExtractor.searchPdfAsError(e, state2.getStatus());
+    }
+    return state2.setSignature(signature).finishSign(output);
   }
 
   @Override
@@ -133,20 +137,23 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
       return CompletableFuture.completedStage(state1)
           .thenCompose(state -> {
             try {
-              return signer.getCertificateData(state.getSignParameter()).thenApply(cert -> {
-                try {
-                  return state.setCertificate(cert.cert(), cert.pdfFilter(), cert.pdfSubFilter());
-                } catch (final CertificateException | PDFASError e) {
-                  throw new CompletionException(e);
-                }
-              });
-            } catch (final PdfAsException e) {
-              throw new CompletionException(e);
+              return signer.getCertificateData(state.getSignParameter())
+                  .exceptionallyCompose(e -> CompletableFuture.failedStage(ErrorExtractor.searchPdfAsError(e, state.getStatus())))
+                  .thenApply(cert -> {
+                    try {
+                      return state.setCertificate(cert.cert(), cert.pdfFilter(), cert.pdfSubFilter());
+                    } catch (final PDFASError e) {
+                      throw new CompletionException(e);
+                    }
+                  });
+            } catch (final Throwable e) {
+              return CompletableFuture.failedStage(ErrorExtractor.searchPdfAsError(e, state.getStatus()));
             }
           })
           .thenCompose(state -> {
             try {
               return signer.sign(state.getSignatureData(), state.getSignatureDataByteRange(), state.getSignParameter(), state.getRequestedSignature())
+                  .exceptionallyCompose(e -> CompletableFuture.failedStage(ErrorExtractor.searchPdfAsError(e, state.getStatus())))
                   .thenApply(signature -> {
                     try {
                       return state.setSignature(signature).finishSign(output);
@@ -154,24 +161,22 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
                       throw new CompletionException(e);
                     }
                   });
-            } catch (final PdfAsException e) {
-              throw new CompletionException(e);
+            } catch (final Throwable e) {
+              return CompletableFuture.failedStage(ErrorExtractor.searchPdfAsError(e, state.getStatus()));
             }
-          })
-          .exceptionallyCompose(e -> CompletableFuture.failedStage(
-              ErrorExtractor.searchPdfAsError(e, state1.getStatus())));
+          });
     } catch (final PDFASError e) {
       return CompletableFuture.failedStage(e);
     }
   }
 
-  private @NonNull X509Certificate getValidCertificate(X509Certificate certificate) throws PDFASError {
+  private @NonNull iaik.x509.X509Certificate getValidCertificate(iaik.x509.X509Certificate certificate) throws PDFASError {
     Date notAfter = certificate.getNotAfter();
     Date notBefore = certificate.getNotBefore();
     Date now = new Date();
     
     if (now.after(notAfter) || now.before(notBefore)) {
-      logger.warn("Signer certificate is not valid. notBefore: {} | notAfter: {} | now: {}",
+      log.warn("Signer certificate is not valid. notBefore: {} | notAfter: {} | now: {}",
           notBefore, notAfter, now);
       throw new PDFASError(ErrorConstants.ERROR_SIGNER_CERT_TIMEFRAME_INVALID);
       
@@ -210,174 +215,134 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
       @NonNull SignParameter parameter, @NonNull DataSource document) throws PDFASError
   {
 
-    verifySignParameter(parameter);
     OperationStatus status = null;
     try {
+      verifySignParameter(parameter);
       // execute pre Processors
       signPreProcessing(parameter);
 
-      status = new OperationStatus(parameter, document);
+      status = new OperationStatus(parameter);
+      val request = StatusRequestImpl.create(this, status, document);
 
       final IPdfSigner signer = status.getBackend().getPdfSigner();
 
-      try (val pdfObject = signer.buildPDFObject(status)) {
+      try (val pdfObject = signer.buildPDFObject(status, request.originalDocument)) {
         signer.checkPDFPermissions(pdfObject);
       }
 
-      return StatusRequestImpl.create(this, status);
+      return request;
     } catch (final Throwable e) {
-      logger.warn("startSign", e);
+      log.warn("startSign", e);
       throw ErrorExtractor.searchPdfAsError(e, status);
     }
   }
 
-  void processCertificate(
-      @NonNull StatusRequestImpl.Stage1 request, @NonNull X509Certificate certificate,
-      @NonNull String pdfFilter, @NonNull String pdfSubFilter) throws PDFASError
+  @NonNull StatusRequestImpl.Stage2 processCertificate(
+      @NonNull StatusRequestImpl.Stage1 request, @NonNull iaik.x509.X509Certificate certificate,
+      @NonNull String pdfFilter, @NonNull String pdfSubFilter) throws PdfAsException
   {
     final OperationStatus status = request.getStatus();
-    try {
-      status.setRequestedSignature(new RequestedSignature(status, certificate, pdfFilter, pdfSubFilter));
-      if (request.getSignParameter() instanceof BKUHeaderHolder holder) {
+    final RequestedSignature requestedSignature = new RequestedSignature(status, certificate, pdfFilter, pdfSubFilter);
+    if (request.getSignParameter() instanceof BKUHeaderHolder holder) {
 
-          for (BKUHeader header : holder.getProcessInfo()) {
-              if ("Server".equalsIgnoreCase(header.getName())) {
-                  status.getRequestedSignature()
-                          .getStatus()
-                          .getMetaInformations()
-                          .put(ErrorConstants.STATUS_INFO_SIGDEVICEVERSION,
-                                  header.getValue());
-              } else if (ErrorConstants.STATUS_INFO_SIGDEVICE.equalsIgnoreCase(header.getName())) {
-                  status.getRequestedSignature()
-                          .getStatus()
-                          .getMetaInformations()
-                          .put(ErrorConstants.STATUS_INFO_SIGDEVICE,
-                                  header.getValue());
-              }
-          }
-      }
-
-      final IPdfSigner signer = status.getBackend().getPdfSigner();
-
-      final PDFASSignatureExtractor signatureDataExtractor = signer
-              .buildBlindSignaturInterface(certificate,
-                      pdfFilter, pdfSubFilter);
-
-      try (val pdfObject = signer.buildPDFObject(status)) {
-        signer.checkPDFPermissions(pdfObject);
-        signer.signPDF(pdfObject, status.getRequestedSignature(), signatureDataExtractor);
-      } catch (final IOException e) {
-        throw new PDFASError(ERROR_SIG_CREATION_FAILED, e);
-      }
-
-      final StringBuilder sb = new StringBuilder();
-
-      final int[] byteRange = PDFUtils
-              .extractSignatureByteRange(signatureDataExtractor
-                      .getSignatureData());
-      if ((byteRange == null) || (byteRange.length != 4)) {
-        throw new PDFASError(ERROR_PDF_PROCESSING_FAILED, "Invalid or no byte range in PDF (expected exactly 4 elements)");
-      }
-
-      if (logger.isDebugEnabled()) {
-        for (final int element : byteRange) {
-          sb.append(" ").append(element);
+        for (BKUHeader header : holder.getProcessInfo()) {
+            if ("Server".equalsIgnoreCase(header.getName())) {
+                status.getMetaInformations()
+                        .put(ErrorConstants.STATUS_INFO_SIGDEVICEVERSION,
+                                header.getValue());
+            } else if (ErrorConstants.STATUS_INFO_SIGDEVICE.equalsIgnoreCase(header.getName())) {
+                status.getMetaInformations()
+                        .put(ErrorConstants.STATUS_INFO_SIGDEVICE,
+                                header.getValue());
+            }
         }
-        logger.debug("ByteRange: {}", sb);
-      }
-
-      request.setSignatureData(signatureDataExtractor.getSignatureData());
-      request.setByteRange(byteRange);
-
-    } catch (final Throwable e) {
-        logger.warn("process", e);
-        throw ErrorExtractor.searchPdfAsError(e, status);
-
     }
+
+    final IPdfSigner signer = status.getBackend().getPdfSigner();
+
+    final IPdfSigner.SignatureData preparedSignature;
+
+    try (val pdfObject = signer.buildPDFObject(status, request.originalDocument)) {
+      signer.checkPDFPermissions(pdfObject);
+      preparedSignature = signer.signPDF(pdfObject, requestedSignature);
+    } catch (final IOException e) {
+      throw new PDFASError(ERROR_SIG_CREATION_FAILED, e);
+    }
+
+    final byte[] signatureData = preparedSignature.bytes();
+    final ByteRange byteRange = preparedSignature.byteRange();
+    if (byteRange.firstOffset() != 0 || byteRange.firstLength() < 0 || byteRange.secondLength() < 0
+        || (long) byteRange.secondOffset() - byteRange.firstLength() < 2
+        || (long) byteRange.firstLength() + byteRange.secondLength() != signatureData.length
+        || (long) byteRange.secondOffset() + byteRange.secondLength() > Integer.MAX_VALUE) {
+      throw new PDFASError(ERROR_PDF_PROCESSING_FAILED, "Invalid signature byte range in PDF");
+    }
+
+    if (log.isDebugEnabled()) {
+      log.debug("ByteRange: {}", byteRange);
+    }
+
+    return new StatusRequestImpl.Stage2(this, status, signatureData, byteRange, requestedSignature);
   }
 
-  void processSignature(
+  @NonNull StatusRequestImpl.Stage3 processSignature(
       @NonNull StatusRequestImpl.Stage2 request, byte @NonNull[] signatureValue) throws PDFASError
   {
     final OperationStatus status = request.getStatus();
-    try {
-      // Inject signature byte[] into signedDocument
-      final int offset = request.getSignatureDataByteRange()[1] + 1;
+    // Inject signature byte[] into signedDocument
+    final ByteRange byteRange = request.getSignatureDataByteRange();
+    final int offset = byteRange.firstLength() + 1;
 
-      final byte[] pdfSignature = status.getBackend().getPdfSigner()
-          .rewritePlainSignature(signatureValue);
-      // byte[] input =
-      // PDFUtils.blackOutSignature(status.getSignedDocument(),
-      // request.getSignatureDataByteRange());
-      final VerifyResult verifyResult = SignatureUtils.verifySignature(
-          signatureValue, request.getSignatureData());
-      final RequestedSignature requestedSignature = request.getStatus()
-          .getRequestedSignature();
+    final VerifyResult verifyResult = SignatureUtils.verifySignature(
+        signatureValue, request.getSignatureData());
+    final RequestedSignature requestedSignature = request.getRequestedSignature();
 
-      if (!StreamUtils.dataCompare(
-          requestedSignature.getCertificate().getFingerprintSHA(),
-          ((X509Certificate) verifyResult.getSignerCertificate()).getFingerprintSHA()
-      )) {
-        throw new PDFASError(ERROR_SIG_CERTIFICATE_MISSMATCH);
-      }
-
-      final int signatureEnd = request.getSignatureDataByteRange()[2] - 1;
-      if (signatureEnd < (offset + pdfSignature.length)) {
-        logger.error("Signature returned from signer encodes to {} bytes (hex string), but we only allocated {} bytes.",
-            pdfSignature.length, signatureEnd - offset - 1);
-        throw new PDFASError(ERROR_PDF_PROCESSING_FAILED, "Signer returned a signature that is too large");
-      }
-
-      for (int i = 0; i < pdfSignature.length; i++) {
-        status.getSignedDocument()[offset + i] = pdfSignature[i];
-      }
-    } catch (final Throwable e) {
-      throw e;
+    if (!StreamUtils.dataCompare(
+        requestedSignature.getCertificate().getFingerprintSHA(),
+        ((iaik.x509.X509Certificate) verifyResult.getSignerCertificate()).getFingerprintSHA()
+    )) {
+      throw new PDFASError(ERROR_SIG_CERTIFICATE_MISSMATCH);
     }
-  }
 
-  @NonNull SignResult finishSign(@NonNull StatusRequestImpl.Stage3 request, @NonNull OutputStream output) throws PDFASError {
-    final OperationStatus status = request.getStatus();
-
-    try {
-
-      val signedDocument = status.getSignedDocument();
-      if (signedDocument == null || signedDocument.length == 0) {
-        logger.warn("No signed document in session. Maybe signing-service communication stopped by an error");
-        throw new PDFASError(ERROR_SIG_INVALID_STATUS,
-            "No signed document in session. Maybe signing-service communication stopped by an error");
-      }
-
-      output.write(signedDocument);
-      output.flush();
-
-      // ================================================================
-      // Create SignResult
-      val signResult = (SignResult) new SignResultImpl(
-          status.getRequestedSignature().getCertificate(),
-          status.getRequestedSignature().getSignaturePosition(),
-          status.getMetaInformations()
-      );
-      return signResult;
-    } catch (final IOException e) {
-      throw ErrorExtractor.searchPdfAsError(e, status);
+    final int signatureEnd = byteRange.secondOffset() - 1;
+    if (signatureValue.length > (signatureEnd - offset) / 2) {
+      log.error("Signature returned from signer encodes to {} bytes (hex string), but we only allocated {} bytes.",
+          2L * signatureValue.length, signatureEnd - offset);
+      throw new PDFASError(ERROR_PDF_PROCESSING_FAILED, "Signer returned a signature that is too large");
     }
+
+    final byte[] pdfSignature = HexFormat.of().withUpperCase().formatHex(signatureValue)
+        .getBytes(StandardCharsets.US_ASCII);
+    final byte[] signedDocument = PDFUtils.restoreUnsignedDocument(request.getSignatureData(), byteRange);
+    signedDocument[byteRange.firstLength()] = '<';
+    Arrays.fill(signedDocument, offset, signatureEnd, (byte) '0');
+    System.arraycopy(pdfSignature, 0, signedDocument, offset, pdfSignature.length);
+    signedDocument[signatureEnd] = '>';
+
+    // ================================================================
+    // Create SignResult
+    val signResult = new SignResultImpl(
+        requestedSignature.getCertificate(),
+        requestedSignature.getSignaturePosition(),
+        status.getMetaInformations()
+    );
+    return new StatusRequestImpl.Stage3(status, signedDocument, signResult);
   }
 
   private void listPreProcessors(List<PreProcessor> preProcessors) {
-    if (!logger.isDebugEnabled()) return;
-    logger.debug("--------------");
-    logger.debug("Listing PreProcessors:");
+    if (!log.isDebugEnabled()) return;
+    log.debug("--------------");
+    log.debug("Listing PreProcessors:");
 
     final Iterator<PreProcessor> preProcessorsIterator = preProcessors.iterator();
     int idx = 0;
     while (preProcessorsIterator.hasNext()) {
       final PreProcessor preProcessor = preProcessorsIterator.next();
-      logger.debug("{}: {} [{}]", idx, preProcessor.getName(),
+      log.debug("{}: {} [{}]", idx, preProcessor.getName(),
           preProcessor.getClass().getName());
       idx++;
     }
-    logger.debug("--------------");
+    log.debug("--------------");
   }
 
   private void verifyPreProcessing(VerifyParameter parameter)
@@ -386,17 +351,17 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
 
     listPreProcessors(preProcessors);
 
-    logger.debug("executing PreProcessors for verifing:");
+    log.debug("executing PreProcessors for verifing:");
 
     for (PreProcessor preProcessor : preProcessors) {
-      logger.debug("executing: {} [{}]", preProcessor.getName(),
+      log.debug("executing: {} [{}]", preProcessor.getName(),
           preProcessor.getClass().getName());
       preProcessor.verify(parameter);
-      logger.debug("done executing: {} [{}]", preProcessor.getName(),
+      log.debug("done executing: {} [{}]", preProcessor.getName(),
           preProcessor.getClass().getName());
     }
 
-    logger.debug("executing PreProcessors for verifing done");
+    log.debug("executing PreProcessors for verifing done");
   }
 
   private void signPreProcessing(SignParameter parameter) throws PDFASError {
@@ -404,53 +369,53 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
 
     listPreProcessors(preProcessors);
 
-    logger.debug("executing PreProcessors for signing:");
+    log.debug("executing PreProcessors for signing:");
 
     for (PreProcessor preProcessor : preProcessors) {
-      logger.debug("executing: {} [{}]", preProcessor.getName(),
+      log.debug("executing: {} [{}]", preProcessor.getName(),
           preProcessor.getClass().getName());
       preProcessor.sign(parameter);
-      logger.debug("done executing: {} [{}]", preProcessor.getName(),
+      log.debug("done executing: {} [{}]", preProcessor.getName(),
           preProcessor.getClass().getName());
     }
 
-    logger.debug("executing PreProcessors for signing done");
+    log.debug("executing PreProcessors for signing done");
   }
 
   @Override
   public Image generateVisibleSignaturePreview(
       @NonNull SignParameter parameter,
-      @NonNull java.security.cert.X509Certificate cert, int resolution)
+      @NonNull X509Certificate cert, int resolution)
       throws PDFASError {
 
     OperationStatus status = null;
     try {
-      X509Certificate iaikCert;
-      if (!(cert instanceof X509Certificate)) {
-        iaikCert = new X509Certificate(cert.getEncoded());
+      iaik.x509.X509Certificate iaikCert;
+      if (!(cert instanceof iaik.x509.X509Certificate)) {
+        iaikCert = new iaik.x509.X509Certificate(cert.getEncoded());
       } else {
-        iaikCert = (X509Certificate) cert;
+        iaikCert = (iaik.x509.X509Certificate) cert;
       }
 
-      status = new OperationStatus(parameter, null);
+      status = new OperationStatus(parameter);
 
-      final IPdfSigner<?, ?> signer = status.getBackend().getPdfSigner();
+      final IPdfSigner<?> signer = status.getBackend().getPdfSigner();
 
       final RequestedSignature requestedSignature = new RequestedSignature(
           status, iaikCert, "", "");
 
       if (!requestedSignature.isVisual()) {
-        logger.warn("Profile is invisible so not block image is generated");
+        log.warn("Profile is invisible so not block image is generated");
         return null;
       }
 
       return signer.generateVisibleSignaturePreview(parameter, iaikCert,
           resolution, status, requestedSignature);
     } catch (final PdfAsException e) {
-      logger.warn("PDF-AS  Exception", e);
+      log.warn("PDF-AS  Exception", e);
       throw ErrorExtractor.searchPdfAsError(e, status);
     } catch (final Throwable e) {
-      logger.warn("Throwable  Exception", e);
+      log.warn("Throwable  Exception", e);
       throw ErrorExtractor.searchPdfAsError(e, status);
     }
 

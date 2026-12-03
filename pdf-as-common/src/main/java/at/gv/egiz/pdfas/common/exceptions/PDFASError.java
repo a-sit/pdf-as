@@ -8,6 +8,8 @@ import at.gv.egiz.pdfas.common.messages.ErrorCodeResolver;
 import lombok.Getter;
 import lombok.NonNull;
 
+import static at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow;
+
 /**
  * The Class PDFASError.
  */
@@ -39,8 +41,8 @@ public class PDFASError extends PdfAsException implements ErrorConstants {
 		this.code = code;
 	}
 
-	public static @NonNull PDFASError wrap(long code, Throwable cause) {
-		return cause instanceof PDFASError error ? error : new PDFASError(code, cause);
+	public static @NonNull PDFASError wrap(long code, @NonNull Throwable cause) {
+		return nonFatalOrThrow(cause) instanceof PDFASError error ? error : new PDFASError(code, cause);
 	}
 
 	@Override

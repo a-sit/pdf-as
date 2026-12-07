@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.web.stats;
 
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import jakarta.persistence.Column;
 import lombok.Getter;
 import lombok.Setter;

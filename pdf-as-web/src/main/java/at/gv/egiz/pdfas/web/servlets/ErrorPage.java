@@ -41,7 +41,7 @@ import org.slf4j.LoggerFactory;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
 import at.gv.egiz.pdfas.web.helper.UrlParameterExtractor;
-import at.gv.egiz.pdfas.web.stats.ErrorData;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent.Status;
 import at.gv.egiz.pdfas.web.stats.StatisticFrontend;

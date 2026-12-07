@@ -1,6 +1,5 @@
-package at.gv.egiz.pdfas.web.stats;
+package at.gv.egiz.pdfas.common.exceptions;
 
-import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import java.util.Arrays;
 import java.util.List;
 import lombok.NonNull;

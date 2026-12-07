@@ -91,7 +91,7 @@ import at.gv.egiz.pdfas.web.exception.PdfAsWebException;
 import at.gv.egiz.pdfas.web.servlets.UIEntryPointServlet;
 import at.gv.egiz.pdfas.web.sl20.JsonSecurityUtils;
 import at.gv.egiz.pdfas.web.sl20.SL20HttpBindingUtils;
-import at.gv.egiz.pdfas.web.stats.ErrorData;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import at.gv.egiz.sl.schema.InfoboxAssocArrayPairType;
 import at.gv.egiz.sl.schema.InfoboxReadRequestType;

@@ -24,25 +24,25 @@
 package at.gv.egiz.pdfas.lib.api.verify;
 
 import java.security.cert.X509Certificate;
-import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.lib.impl.verify.SignatureInputData;
 
 public interface VerifyResult {
 	/**
 	 * Returns if the verification was possible or could not even be started.
-	 * see {@link #getVerificationException()} for details.
+	 * see {@link #getVerificationError()} for details.
 	 * 
 	 * @return
 	 */
 	public boolean isVerificationDone();
 
 	/**
-	 * Returns a verification exception if any. Shows that the verification
+	 * Returns verification error data if any. Shows that the verification
 	 * could not be started. See {@link #isVerificationDone()}.
 	 * 
 	 * @return
 	 */
-	public PdfAsException getVerificationException();
+	public ErrorData getVerificationError();
 
 	/**
 	 * Returns the result of the certificate check.

@@ -34,54 +34,42 @@ import at.gv.egiz.pdfas.lib.impl.backend.BackendLoader;
 import at.gv.egiz.pdfas.lib.impl.configuration.GlobalConfiguration;
 import at.gv.egiz.pdfas.lib.impl.configuration.PlaceholderConfiguration;
 import at.gv.egiz.pdfas.lib.impl.configuration.SignatureProfileConfiguration;
-import jakarta.persistence.Transient;
 import lombok.Getter;
 import lombok.NonNull;
 
 public class OperationStatus {
 
     @Getter
-    private final SignParameter signParameter;
+    private final @NonNull SignParameter signParameter;
 
-    @Getter(lazy = true)
-    @Transient
-    private final @NonNull PlaceholderConfiguration placeholderConfiguration = new PlaceholderConfiguration(this.signParameter.getConfiguration());
-
-    @Getter(lazy = true)
-    @Transient
-    private final @NonNull GlobalConfiguration globalConfiguration = new GlobalConfiguration(this.signParameter.getConfiguration());
-
-    @Transient
-    private final Map<String, SignatureProfileConfiguration> signatureProfiles = new HashMap<>();
     @Getter
-    @Transient
-    private final PDFASBackend backend;
-    @Getter
-    private final Map<String, String> metaInformations = new HashMap<String, String>();
+    private final @NonNull Map<String, String> metaInformations = new HashMap<String, String>();
 
-    public OperationStatus(SignParameter signParameter) throws PDFASError {
+    public OperationStatus(@NonNull SignParameter signParameter) {
         this.signParameter = signParameter;
-        this.backend = BackendLoader.getPDFASBackend(signParameter.getConfiguration());
     }
 
-    // ========================================================================
+    public @NonNull PDFASBackend getBackend() throws PDFASError {
+        return BackendLoader.getPDFASBackend(signParameter.getConfiguration());
+    }
+
+    public @NonNull PlaceholderConfiguration getPlaceholderConfiguration() {
+        return new PlaceholderConfiguration(signParameter.getConfiguration());
+    }
+
+    public @NonNull GlobalConfiguration getGlobalConfiguration() {
+        return new GlobalConfiguration(signParameter.getConfiguration());
+    }
 
     public @NonNull SignatureProfileConfiguration getSignatureProfileConfiguration(@NonNull String profileID) {
-        return signatureProfiles.computeIfAbsent(profileID,
-            key -> new SignatureProfileConfiguration(this.signParameter.getConfiguration(), key)
-        );
+        return new SignatureProfileConfiguration(this.signParameter.getConfiguration(), profileID);
     }
-
-    // ========================================================================
 
     public @NonNull ISettings getSettings() {
         return this.signParameter.getConfiguration();
     }
 
     public String getTransactionId() {
-      if(this.signParameter != null) {
-          return this.signParameter.getTransactionId();
-      }
-      return null;
+      return this.signParameter.getTransactionId();
     }
 }

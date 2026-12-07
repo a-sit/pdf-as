@@ -40,7 +40,7 @@ import lombok.Setter;
 
 public class PdfAsParameterImpl implements PdfAsParameter {
     @Setter @Getter
-    protected Configuration configuration;
+    protected @NonNull Configuration configuration;
     @Setter @Getter
     protected DataSource dataSource;
 	@Setter @Getter

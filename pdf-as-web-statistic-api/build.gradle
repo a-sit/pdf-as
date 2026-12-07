@@ -23,6 +23,7 @@ sourceSets.test.compileClasspath += configurations.providedCompile
 sourceSets.test.runtimeClasspath += configurations.providedCompile
 
 dependencies {
+	implementation project(':pdf-as-common')
 	implementation group: 'org.slf4j', name: 'slf4j-api', version: slf4jVersion
 	implementation group: 'org.apache.commons', name: 'commons-lang3', version: commonsLang3Version
 	compileOnly group: 'jakarta.persistence', name: 'jakarta.persistence-api', version: jakartaPersistenceVersion

@@ -78,8 +78,8 @@ public class StatisticEvent {
 	private String userAgent;
 	@Getter @Setter
 	private Status status;
-	@Getter @Setter
-	private Throwable exception;
+	@Getter(onMethod_ = @Transient)
+	private ErrorData error;
 	@Getter @Setter
 	private long errorCode;
 	@Getter(onMethod_ = @Column(name = "startTime")) @Setter
@@ -91,6 +91,17 @@ public class StatisticEvent {
 	private boolean logged = false;
 	
 	public StatisticEvent() {}
+
+	public void setError(ErrorData error) {
+		this.error = error;
+		if (error != null && error.errorCode() != null) {
+			this.errorCode = error.errorCode();
+		}
+	}
+
+	public void setException(Throwable exception) {
+		setError(exception == null ? null : ErrorData.from(exception, false));
+	}
 	
 	public void setStartNow() {
 		this.start = (new Date()).getTime();

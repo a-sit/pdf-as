@@ -56,7 +56,7 @@ public class StatisticMicrometerBackend implements StatisticBackend {
         .record(Math.max(0, e.getDuration()), TimeUnit.MILLISECONDS);
 
     if (e.getStatus() == StatisticEvent.Status.ERROR) {
-      String whichException = safeName(e.getException(), it -> it.getClass().getSimpleName());
+      String whichException = safeName(e.getError(), error -> error.exceptionType());
       Counter.builder("pdfas_errors")
           .description("Failed PDF-AS operations")
           .tags(baseTags.and("exception", whichException))

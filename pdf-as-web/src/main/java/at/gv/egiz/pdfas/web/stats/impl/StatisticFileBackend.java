@@ -36,8 +36,7 @@ public class StatisticFileBackend implements StatisticBackend {
 		addCSVValue(String.valueOf(statisticEvent.getFilesize()), sb);
 		addCSVValue(statisticEvent.getUserAgent(), sb);
 		addCSVValue(statisticEvent.getStatus().getName(), sb);
-		addCSVValue((statisticEvent.getException() != null) ? statisticEvent
-				.getException().getMessage() : null, sb);
+		addCSVValue(statisticEvent.getError() == null ? null : statisticEvent.getError().message(), sb);
 		addCSVValue(String.valueOf(statisticEvent.getErrorCode()), sb);
 		addCSVValue(String.valueOf(statisticEvent.getDuration()), sb);
 		return sb.toString();

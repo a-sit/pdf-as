@@ -91,6 +91,7 @@ import at.gv.egiz.pdfas.web.exception.PdfAsWebException;
 import at.gv.egiz.pdfas.web.servlets.UIEntryPointServlet;
 import at.gv.egiz.pdfas.web.sl20.JsonSecurityUtils;
 import at.gv.egiz.pdfas.web.sl20.SL20HttpBindingUtils;
+import at.gv.egiz.pdfas.web.stats.ErrorData;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import at.gv.egiz.sl.schema.InfoboxAssocArrayPairType;
 import at.gv.egiz.sl.schema.InfoboxReadRequestType;
@@ -119,7 +120,7 @@ public class PdfAsHelper {
     private static final String PDF_SL_INTERACTIVE = "PDF_SL_INTERACTIVE";
     private static final String PDF_LOCALE = "PDF_LOCALE";
     private static final String PDF_ERR_MESSAGE = "PDF_ERR_MESSAGE";
-    private static final String PDF_ERR_THROWABLE = "PDF_ERR_THROWABLE";
+    private static final String PDF_ERR_DATA = "PDF_ERR_DATA";
     private static final String PDF_ERROR_PAGE = "/ErrorPage";
     private static final String PDF_PROVIDE_PAGE = "/ProvidePDF";
     private static final String PDF_PDFDATA_PAGE = "/PDFData";
@@ -1089,7 +1090,7 @@ public class PdfAsHelper {
             HttpServletResponse response, String message, Throwable e) {
         HttpSession session = request.getSession();
         session.setAttribute(PDF_ERR_MESSAGE, message);
-        session.setAttribute(PDF_ERR_THROWABLE, e);
+        session.setAttribute(PDF_ERR_DATA, e == null ? null : ErrorData.from(e, WebConfiguration.isShowErrorDetails()));
     }
 
     public static String getSessionErrMessage(HttpServletRequest request,
@@ -1099,18 +1100,18 @@ public class PdfAsHelper {
         return obj == null ? null : obj.toString();
     }
 
-    public static Throwable getSessionException(HttpServletRequest request,
+    public static ErrorData getSessionError(HttpServletRequest request,
             HttpServletResponse response) {
         HttpSession session = request.getSession();
-        Object obj = session.getAttribute(PDF_ERR_THROWABLE);
+        Object obj = session.getAttribute(PDF_ERR_DATA);
         if (obj == null) {
             return null;
         }
 
-        if (obj instanceof Throwable) {
-            return (Throwable) obj;
+        if (obj instanceof ErrorData) {
+            return (ErrorData) obj;
         }
-        log.warn("PDF_ERR_THROWABLE in session is not a throwable type!");
+        log.warn("PDF_ERR_DATA in session is not an ErrorData type!");
         return null;
     }
 

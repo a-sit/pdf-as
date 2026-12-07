@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
@@ -37,11 +38,10 @@ import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
-import at.gv.egiz.pdfas.web.helper.HTMLFormater;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
 import at.gv.egiz.pdfas.web.helper.UrlParameterExtractor;
+import at.gv.egiz.pdfas.web.stats.ErrorData;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent.Status;
 import at.gv.egiz.pdfas.web.stats.StatisticFrontend;
@@ -91,17 +91,14 @@ public class ErrorPage extends HttpServlet {
 			return;
 		} else {
 			String errorURL = PdfAsHelper.getErrorURL(request, response);
-			Throwable e = PdfAsHelper.getSessionException(request, response);
+			ErrorData error = PdfAsHelper.getSessionError(request, response);
 
 			StatisticEvent statisticEvent = PdfAsHelper.getStatisticEvent(
 					request, response);
 			if (statisticEvent != null) {
 				if (!statisticEvent.isLogged()) {
 					statisticEvent.setStatus(Status.ERROR);
-					statisticEvent.setException(e);
-					if (e instanceof PDFASError) {
-						statisticEvent.setErrorCode(((PDFASError) e).getCode());
-					}
+					statisticEvent.setError(error);
 					statisticEvent.setEndNow();
 					statisticEvent.setTimestampNow();
 					StatisticFrontend.getInstance().storeEvent(statisticEvent);
@@ -139,9 +136,9 @@ public class ErrorPage extends HttpServlet {
 
 				template = template.replace("##TARGET##", StringEscapeUtils.escapeHtml4(target));
 
-				if (e != null && WebConfiguration.isShowErrorDetails()) {
+				if (error != null && WebConfiguration.isShowErrorDetails()) {
 					template = template.replace("##CAUSE##",
-							URLEncoder.encode(e.getMessage(), StandardCharsets.UTF_8));
+							URLEncoder.encode(error.message(), StandardCharsets.UTF_8));
 				} else {
 					template = template.replace("##CAUSE##", "");
 				}
@@ -168,9 +165,9 @@ public class ErrorPage extends HttpServlet {
 							"Unbekannter Fehler");
 				}
 
-				if (e != null && WebConfiguration.isShowErrorDetails()) {
+				if (error != null && WebConfiguration.isShowErrorDetails()) {
 					template = template.replace(ERROR_STACK,
-							HTMLFormater.formatStackTrace(e.getStackTrace()));
+							error.stackTrace().stream().map(frame -> frame + "</br>").collect(Collectors.joining()));
 				} else {
 					template = template.replace(ERROR_STACK, "");
 				}

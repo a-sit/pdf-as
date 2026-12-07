@@ -2,6 +2,7 @@ package at.gv.egiz.pdfas.lib.test;
 
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.lib.api.ByteArrayDataSource;
+import at.gv.egiz.pdfas.lib.api.Configuration;
 import at.gv.egiz.pdfas.lib.api.PdfAs;
 import at.gv.egiz.pdfas.lib.api.PdfAsFactory;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
@@ -61,6 +62,23 @@ public class SignatureTest {
             _keystoreSignerCache.put(keyAlias, existing);
         }
         return existing;
+    }
+
+    @Test
+    public void configurationOverridesRoundTrip() {
+        val source = pdfAs.getConfiguration();
+        source.setValue("test.override", "saved");
+        val overrides = source.exportOverrides();
+        source.setValue("test.override", "changed");
+
+        val localBase = pdfAs.getConfiguration();
+        localBase.setValue("sig_obj.type.default", "local-profile");
+        val localPdfAs = PdfAsFactory.createPdfAs(localBase);
+        val restored = Configuration.restoreFromOverrides(localPdfAs, overrides);
+
+        Assert.assertEquals("saved", restored.getValue("test.override"));
+        Assert.assertEquals("local-profile", restored.getValue("sig_obj.type.default"));
+        Assert.assertNull(localPdfAs.getConfiguration().getValue("test.override"));
     }
 
     @Test

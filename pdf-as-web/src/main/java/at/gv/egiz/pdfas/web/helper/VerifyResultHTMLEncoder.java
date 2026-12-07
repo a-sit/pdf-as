@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 
 public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 
@@ -50,7 +51,7 @@ public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 				int valueCode = result.getValueCheckCode().getCode();
 				String valueMessage = result.getValueCheckCode().getMessage();
 
-				Exception e = result.getVerificationException();
+				ErrorData error = result.getVerificationError();
 				
  				X509Certificate cert = (X509Certificate)result.getSignerCertificate();
 				
@@ -59,8 +60,8 @@ public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 				sb.append("<td>" + certMessage + "</td>");
 				sb.append("<td>" + valueCode + "</td>");
 				sb.append("<td>" + valueMessage + "</td>");
-				if(e != null) {
-					sb.append("<td>" + e.getMessage() + "</td>");
+				if(error != null) {
+					sb.append("<td>" + error.message() + "</td>");
 				} else {
 					sb.append("<td>-</td>");
 				}

@@ -2,6 +2,7 @@ package at.gv.egiz.pdfas.web.ws;
 
 import at.gv.egiz.pdfas.api.ws.*;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
@@ -92,7 +93,7 @@ public class PDFASVerificationImpl implements PDFASVerification {
 				int valueCode = result.getValueCheckCode().getCode();
 				String valueMessage = result.getValueCheckCode().getMessage();
 
-				Exception e = result.getVerificationException();
+				ErrorData error = result.getVerificationError();
 				
 				webResult.setRequestID(request.getRequestID());
 				webResult.setSignatureIndex(i);
@@ -105,8 +106,8 @@ public class PDFASVerificationImpl implements PDFASVerification {
 					
 					webResult.setValueCode(valueCode);
 					webResult.setValueMessage(valueMessage);
-					if (e != null) {
-						webResult.setError(e.getMessage());
+					if (error != null) {
+						webResult.setError(error.message());
 					}
 					webResult.setCertificate("signCert?SIGID=" + i);
 					webResult.setSignedData("signData?SIGID=" + i);
@@ -117,8 +118,8 @@ public class PDFASVerificationImpl implements PDFASVerification {
 					
 					webResult.setCertificateCode(valueCode);
 					webResult.setCertificateMessage(valueMessage);
-					if (e != null) {
-						webResult.setError(e.getMessage());
+					if (error != null) {
+						webResult.setError(error.message());
 					}
 					webResult.setCertificate("");
 					webResult.setSignedData("");

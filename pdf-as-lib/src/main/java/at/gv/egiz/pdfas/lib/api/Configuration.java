@@ -24,6 +24,9 @@
 package at.gv.egiz.pdfas.lib.api;
 
 import at.gv.egiz.pdfas.common.settings.ISettings;
+import lombok.NonNull;
+
+import java.util.Map;
 
 /**
  * Configuration interface
@@ -32,6 +35,17 @@ import at.gv.egiz.pdfas.common.settings.ISettings;
  * from the configuration file. Use this interface to override properties during runtime.
  */
 public interface Configuration extends ISettings {
+
+	/** Returns an independent snapshot of runtime overrides, excluding base settings. */
+	public @NonNull Map<String, String> exportOverrides();
+
+	/** Restores overrides against the supplied engine's local base settings. */
+	public static @NonNull Configuration restoreFromOverrides(
+			@NonNull PdfAs pdfAs, @NonNull Map<String, String> overrides) {
+		Configuration restored = pdfAs.getConfiguration();
+		overrides.forEach(restored::setValue);
+		return restored;
+	}
 	
 	/**
 	 * Sets or overrides a configuration value

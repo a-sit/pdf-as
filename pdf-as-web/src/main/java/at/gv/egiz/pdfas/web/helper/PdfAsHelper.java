@@ -91,6 +91,7 @@ import at.gv.egiz.pdfas.web.exception.PdfAsWebException;
 import at.gv.egiz.pdfas.web.servlets.UIEntryPointServlet;
 import at.gv.egiz.pdfas.web.sl20.JsonSecurityUtils;
 import at.gv.egiz.pdfas.web.sl20.SL20HttpBindingUtils;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import at.gv.egiz.sl.schema.InfoboxAssocArrayPairType;
 import at.gv.egiz.sl.schema.InfoboxReadRequestType;
@@ -115,12 +116,11 @@ public class PdfAsHelper {
     
     private static final String PDF_PROCESSING_REQUEST = "PDF_PROCESSING_REQUEST";
     private static final String PDF_STATUS = "PDF_STATUS";
-    private static final String PDF_SL_CONNECTOR = "PDF_SL_CONNECTOR";
     private static final String PDF_STATISTICS = "PDF_STATISTICS";
     private static final String PDF_SL_INTERACTIVE = "PDF_SL_INTERACTIVE";
     private static final String PDF_LOCALE = "PDF_LOCALE";
     private static final String PDF_ERR_MESSAGE = "PDF_ERR_MESSAGE";
-    private static final String PDF_ERR_THROWABLE = "PDF_ERR_THROWABLE";
+    private static final String PDF_ERR_DATA = "PDF_ERR_DATA";
     private static final String PDF_ERROR_PAGE = "/ErrorPage";
     private static final String PDF_PROVIDE_PAGE = "/ProvidePDF";
     private static final String PDF_PDFDATA_PAGE = "/PDFData";
@@ -506,28 +506,24 @@ public class PdfAsHelper {
     session.setAttribute(PDF_SL_INTERACTIVE, connector);
         
     // prepare first document
-    IPlainSigner signer = getSignerFromConnector(connector, session);
-        
     String qrCodeContent = PdfAsHelper.getQRCodeContent(request);
     
     DocumentToSign documentToSign = pdfAsRequest.next();
+    session.setAttribute(PDF_PROCESSING_REQUEST, pdfAsRequest);
     PdfAsHelper.setPDFFileName(request, documentToSign.getFileName());
     
     return buildPdfasStatusRequestToSignSingleDocument(documentToSign,
-        session, signer, pdfAsRequest.getCoreParams(), qrCodeContent, config);                    
+        pdfAsRequest.getCoreParams(), qrCodeContent, config);
         
   }
 
-  private static @NonNull StatusRequest.Stage1 buildPdfasStatusRequestToSignSingleDocument(DocumentToSign pdfToSign, HttpSession session, IPlainSigner signer,
+  private static @NonNull StatusRequest.Stage1 buildPdfasStatusRequestToSignSingleDocument(DocumentToSign pdfToSign,
       CoreSignParams coreSignParams, String qrCodeContent, Configuration config) throws WriterException, IOException, PdfAsException, PDFASError {
         
     // Generate Sign Parameter
     SignParameter signParameter = PdfAsFactory.createSignParameter(config);
     log.info("Setting TransactionID: " + coreSignParams.getTransactionId());
     signParameter.setTransactionId(coreSignParams.getTransactionId());
-
-    signParameter.setPlainSigner(signer);
-    
    
     signParameter.setPreprocessorArguments(coreSignParams.getPreprocessor());
 
@@ -568,14 +564,16 @@ public class PdfAsHelper {
     
   }
 
-  private static @NonNull IPlainSigner getSignerFromConnector(Connector connector, HttpSession session) throws PdfAsWebException {
-    val slConnector = switch(connector) {
+  private static @NonNull IPlainSigner createPlainSigner(Connector connector) throws PdfAsWebException {
+      return new PAdESSigner(createSLConnector(connector));
+  }
+
+  private static @NonNull ISLConnector createSLConnector(Connector connector) throws PdfAsWebException {
+    return switch(connector) {
         case BKU, ONLINEBKU, MOBILEBKU -> new BKUSLConnector(generateBKUURL(connector));
         case SECLAYER20 -> new SL20Connector(WebConfiguration.getSecurityLayer20URL());
         default -> throw new PdfAsWebException("Invalid connector (bku | onlinebku | mobilebku | sl20)");
     };
-    session.setAttribute(PDF_SL_CONNECTOR, slConnector);
-    return new PAdESSigner(slConnector);
   }
     
     public static byte[] getCertificate(
@@ -634,14 +632,17 @@ public class PdfAsHelper {
         HttpSession session = request.getSession();
         StatusRequest statusRequest = (StatusRequest) session
                 .getAttribute(PDF_STATUS);
+        val plainSigner = createPlainSigner(
+            (Connector) session.getAttribute(PDF_SL_INTERACTIVE));
+
 
         if (!(statusRequest instanceof StatusRequest.Stage1 statusRequest1)) {
             throw new PdfAsWebException("No Signature running in session:"
                     + session.getId());
         }
         val statusRequest2 = statusRequest1.setCertificate(certificate,
-                statusRequest1.getSignParameter().getPlainSigner().getPDFFilter(),
-                statusRequest1.getSignParameter().getPlainSigner().getPDFSubFilter());
+                plainSigner.getPDFFilter(),
+                plainSigner.getPDFSubFilter());
         session.setAttribute(PDF_STATUS, statusRequest2);
 
         PdfAsHelper.processRequestAndWriteHTTPResponse(request, response, context);
@@ -678,7 +679,7 @@ public class PdfAsHelper {
         PdfAsHelper.checkConnectorSupported(connector, null);
 
         if (connector == Connector.BKU || connector == Connector.ONLINEBKU || connector == Connector.MOBILEBKU) {
-            BKUSLConnector bkuSLConnector = (BKUSLConnector) session.getAttribute(PDF_SL_CONNECTOR);
+            ISLConnector bkuSLConnector = createSLConnector(connector);
 
             if (statusRequest instanceof StatusRequest.Stage1 statusRequest1) {
                 log.debug("Needing Certificate from BKU");
@@ -712,7 +713,7 @@ public class PdfAsHelper {
         PdfAsHelper.checkConnectorSupported(connector, null);
 
         //load connector
-        ISLConnector slConnector = (ISLConnector) session.getAttribute(PDF_SL_CONNECTOR);
+        ISLConnector slConnector = createSLConnector(connector);
         
         JsonSecurityUtils joseTools = JsonSecurityUtils.getInstance();
         if (!joseTools.isInitialized())
@@ -989,10 +990,11 @@ public class PdfAsHelper {
             if (pdfAsRequest.hasNext()) {
               log.debug("Find additional file, restarting signing process again ... ");              
               StatusRequest.Stage1 nextStatusRequest1 = initializeSigningContextForNewDocument(request, connector, pdfAsRequest);
+              val plainSigner = createPlainSigner(connector);
               StatusRequest.Stage2 nextStatusRequest2 = nextStatusRequest1.setCertificate(
                   result.getSignerCertificate().getEncoded(),
-                      statusRequest.getSignParameter().getPlainSigner().getPDFFilter(),
-                      statusRequest.getSignParameter().getPlainSigner().getPDFSubFilter());
+                      plainSigner.getPDFFilter(),
+                      plainSigner.getPDFSubFilter());
 
               session.setAttribute(PDF_STATUS, nextStatusRequest2);
 
@@ -1092,7 +1094,7 @@ public class PdfAsHelper {
             HttpServletResponse response, String message, Throwable e) {
         HttpSession session = request.getSession();
         session.setAttribute(PDF_ERR_MESSAGE, message);
-        session.setAttribute(PDF_ERR_THROWABLE, e);
+        session.setAttribute(PDF_ERR_DATA, e == null ? null : ErrorData.from(e, WebConfiguration.isShowErrorDetails()));
     }
 
     public static String getSessionErrMessage(HttpServletRequest request,
@@ -1102,18 +1104,18 @@ public class PdfAsHelper {
         return obj == null ? null : obj.toString();
     }
 
-    public static Throwable getSessionException(HttpServletRequest request,
+    public static ErrorData getSessionError(HttpServletRequest request,
             HttpServletResponse response) {
         HttpSession session = request.getSession();
-        Object obj = session.getAttribute(PDF_ERR_THROWABLE);
+        Object obj = session.getAttribute(PDF_ERR_DATA);
         if (obj == null) {
             return null;
         }
 
-        if (obj instanceof Throwable) {
-            return (Throwable) obj;
+        if (obj instanceof ErrorData) {
+            return (ErrorData) obj;
         }
-        log.warn("PDF_ERR_THROWABLE in session is not a throwable type!");
+        log.warn("PDF_ERR_DATA in session is not an ErrorData type!");
         return null;
     }
 

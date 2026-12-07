@@ -24,78 +24,38 @@
 package at.gv.egiz.pdfas.lib.impl.verify;
 
 import iaik.x509.X509Certificate;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.lib.api.verify.SignatureCheck;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
 import lombok.Getter;
+import lombok.NonNull;
 import lombok.Setter;
 
 public class VerifyResultImpl implements VerifyResult {
 
+	@Setter @Getter
 	private boolean verificationDone;
-	private boolean qualifiedCertificate;
-	private PdfAsException verificationException;
-	private SignatureCheck certificateCheck;
-	private SignatureCheck valueCheck;
-	private SignatureCheck manifestCheck;
+	@Setter @Getter
+    private boolean qualifiedCertificate;
+	@Getter
+	private ErrorData verificationError;
+	@Setter @Getter
+    private SignatureCheck certificateCheck;
+	@Setter @Getter
+    private SignatureCheck valueCheckCode;
+	@Setter @Getter
+    private SignatureCheck manifestCheckCode;
     @Setter @Getter
 	private SignatureInputData signatureData;
-	private X509Certificate signerCertificate;
-	
-	public boolean isVerificationDone() {
-		return verificationDone;
-	}
-	
-	public void setVerificationDone(boolean value) {
-		this.verificationDone = value;
-	}
+	// Jackson session-storage port: add a property-specific codec through a session-mapper mix-in.
+	// Serialize only getEncoded() as Base64 DER; reconstruct with new iaik.x509.X509Certificate(bytes).
+	// Preserve nulls and keep Jackson configuration out of this library.
+	@Setter @Getter
+    private X509Certificate signerCertificate;
 
-	public PdfAsException getVerificationException() {
-		return verificationException;
-	}
-	
-	public void setVerificationException(PdfAsException e) {
-		verificationException = e;
-	}
-
-	public SignatureCheck getCertificateCheck() {
-		return certificateCheck;
-	}
-
-	public void setCertificateCheck(SignatureCheck certificateCheck) {
-		this.certificateCheck=certificateCheck;
-	}
-	
-	public SignatureCheck getValueCheckCode() {
-		return valueCheck;
-	}
-	
-	public void setValueCheckCode(SignatureCheck valueCheck) {
-		this.valueCheck=valueCheck;
-	}
-
-	public SignatureCheck getManifestCheckCode() {
-		return manifestCheck;
-	}
-	
-	public void setManifestCheckCode(SignatureCheck manifestCheck) {
-		this.manifestCheck=manifestCheck;
-	}
-
-	public boolean isQualifiedCertificate() {
-		return qualifiedCertificate;
-	}
-	
-	public void setQualifiedCertificate(boolean value) {
-		this.qualifiedCertificate = value;
-	}
-
-	public X509Certificate getSignerCertificate() {
-		return signerCertificate;
-	}
-	
-	public void setSignerCertificate(X509Certificate signerCertificate) {
-		this.signerCertificate = signerCertificate;
+	public void setVerificationException(@NonNull PdfAsException e) {
+		verificationError = ErrorData.from(e, false);
 	}
 
 }

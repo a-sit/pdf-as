@@ -26,7 +26,9 @@ package at.gv.egiz.pdfas.lib.impl.configuration;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Vector;
+import java.util.stream.Collectors;
 
+import lombok.NonNull;
 import org.apache.commons.lang3.StringUtils;
 
 import at.gv.egiz.pdfas.common.settings.ISettings;
@@ -43,6 +45,12 @@ public class ConfigurationImpl implements ISettings, Configuration {
 
   public ConfigurationImpl(ISettings settings) {
     this.settings = settings;
+  }
+
+  @Override
+  public @NonNull Map<String, String> exportOverrides() {
+    return overwrittenProperties.stringPropertyNames().stream()
+        .collect(Collectors.toMap(key -> key, overwrittenProperties::getProperty));
   }
 
   @Override

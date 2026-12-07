@@ -42,16 +42,15 @@ public class StatusRequestImpl {
 
   private StatusRequestImpl() { }
 
-  static @NonNull Stage1 create(@NonNull PdfAsImpl pdfAs, @NonNull OperationStatus status,
+  static @NonNull Stage1 create(@NonNull OperationStatus status,
                               @NonNull DataSource document) throws IOException {
     try (val input = document.getInputStream()) {
-      return new Stage1(pdfAs, status, input.readAllBytes());
+      return new Stage1(status, input.readAllBytes());
     }
   }
 
   @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
   public static class Stage1 implements StatusRequest.Stage1 {
-    private final @NonNull PdfAsImpl pdfAs;
     @Getter private final @NonNull OperationStatus status;
     final byte @NonNull[] originalDocument;
 
@@ -66,7 +65,7 @@ public class StatusRequestImpl {
         @NonNull iaik.x509.X509Certificate c;
         if (certificate instanceof iaik.x509.X509Certificate xc) { c = xc; }
         else { c = new iaik.x509.X509Certificate(certificate.getEncoded()); }
-        return pdfAs.processCertificate(this, c, pdfFilter, pdfSubFilter);
+        return PdfAsImpl.processCertificate(this, c, pdfFilter, pdfSubFilter);
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }
@@ -77,7 +76,7 @@ public class StatusRequestImpl {
         throws PDFASError
     {
       try {
-        return pdfAs.processCertificate(this, new iaik.x509.X509Certificate(encodedCertificate), pdfFilter, pdfSubFilter);
+        return PdfAsImpl.processCertificate(this, new iaik.x509.X509Certificate(encodedCertificate), pdfFilter, pdfSubFilter);
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }
@@ -86,7 +85,6 @@ public class StatusRequestImpl {
 
   @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
   public static class Stage2 implements StatusRequest.Stage2 {
-    private final @NonNull PdfAsImpl pdfAs;
     @Getter private final @NonNull OperationStatus status;
     @Getter private final byte @NonNull[] signatureData;
     @Getter private final @NonNull ByteRange signatureDataByteRange;
@@ -97,7 +95,7 @@ public class StatusRequestImpl {
     @Override
     public @NonNull StatusRequestImpl.Stage3 setSignature(byte @NonNull[] signatureValue) throws PDFASError {
       try {
-        return pdfAs.processSignature(this, signatureValue);
+        return PdfAsImpl.processSignature(this, signatureValue);
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }

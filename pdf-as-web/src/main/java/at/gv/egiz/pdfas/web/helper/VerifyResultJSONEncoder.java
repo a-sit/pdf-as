@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 
 import org.apache.commons.codec.binary.Base64;
 
@@ -40,7 +41,7 @@ public class VerifyResultJSONEncoder implements VerifyResultEncoder {
 			int valueCode = result.getValueCheckCode().getCode();
 			String valueMessage = result.getValueCheckCode().getMessage();
 
-			Exception e = result.getVerificationException();
+			ErrorData error = result.getVerificationError();
 
 			sb.append("{");
 			if (result.isVerificationDone()) {
@@ -52,9 +53,9 @@ public class VerifyResultJSONEncoder implements VerifyResultEncoder {
 				sb.append("\"certMessage\":\"" + certMessage + "\", ");
 				sb.append("\"valueCode\":\"" + valueCode + "\", ");
 				sb.append("\"valueMessage\":\"" + valueMessage + "\"");
-				if (e != null) {
+				if (error != null) {
 					sb.append(", ");
-					sb.append("\"error\":\"" + e.getMessage()
+					sb.append("\"error\":\"" + error.message()
 							+ "\"");
 				}
 				sb.append(", ");

@@ -506,7 +506,7 @@ public class PdfAsHelper {
     session.setAttribute(PDF_SL_INTERACTIVE, connector);
         
     // prepare first document
-    IPlainSigner signer = new PAdESSigner(createSLConnector(connector));
+    IPlainSigner signer = createPlainSigner(connector);
         
     String qrCodeContent = PdfAsHelper.getQRCodeContent(request);
     
@@ -525,9 +525,6 @@ public class PdfAsHelper {
     SignParameter signParameter = PdfAsFactory.createSignParameter(config);
     log.info("Setting TransactionID: " + coreSignParams.getTransactionId());
     signParameter.setTransactionId(coreSignParams.getTransactionId());
-
-    signParameter.setPlainSigner(signer);
-    
    
     signParameter.setPreprocessorArguments(coreSignParams.getPreprocessor());
 
@@ -566,6 +563,10 @@ public class PdfAsHelper {
         
     return pdfAs.startSign(signParameter, new ByteArrayDataSource(pdfToSign.getInputData()));
     
+  }
+
+  private static @NonNull IPlainSigner createPlainSigner(Connector connector) throws PdfAsWebException {
+      return new PAdESSigner(createSLConnector(connector));
   }
 
   private static @NonNull ISLConnector createSLConnector(Connector connector) throws PdfAsWebException {
@@ -632,14 +633,17 @@ public class PdfAsHelper {
         HttpSession session = request.getSession();
         StatusRequest statusRequest = (StatusRequest) session
                 .getAttribute(PDF_STATUS);
+        val plainSigner = createPlainSigner(
+            (Connector) session.getAttribute(PDF_SL_INTERACTIVE));
+
 
         if (!(statusRequest instanceof StatusRequest.Stage1 statusRequest1)) {
             throw new PdfAsWebException("No Signature running in session:"
                     + session.getId());
         }
         val statusRequest2 = statusRequest1.setCertificate(certificate,
-                statusRequest1.getSignParameter().getPlainSigner().getPDFFilter(),
-                statusRequest1.getSignParameter().getPlainSigner().getPDFSubFilter());
+                plainSigner.getPDFFilter(),
+                plainSigner.getPDFSubFilter());
         session.setAttribute(PDF_STATUS, statusRequest2);
 
         PdfAsHelper.processRequestAndWriteHTTPResponse(request, response, context);
@@ -987,10 +991,11 @@ public class PdfAsHelper {
             if (pdfAsRequest.hasNext()) {
               log.debug("Find additional file, restarting signing process again ... ");              
               StatusRequest.Stage1 nextStatusRequest1 = initializeSigningContextForNewDocument(request, connector, pdfAsRequest);
+              val plainSigner = createPlainSigner(connector);
               StatusRequest.Stage2 nextStatusRequest2 = nextStatusRequest1.setCertificate(
                   result.getSignerCertificate().getEncoded(),
-                      statusRequest.getSignParameter().getPlainSigner().getPDFFilter(),
-                      statusRequest.getSignParameter().getPlainSigner().getPDFSubFilter());
+                      plainSigner.getPDFFilter(),
+                      plainSigner.getPDFSubFilter());
 
               session.setAttribute(PDF_STATUS, nextStatusRequest2);
 

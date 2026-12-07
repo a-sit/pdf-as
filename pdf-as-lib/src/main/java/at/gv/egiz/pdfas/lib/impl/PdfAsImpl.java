@@ -222,7 +222,7 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
       signPreProcessing(parameter);
 
       status = new OperationStatus(parameter);
-      val request = StatusRequestImpl.create(this, status, document);
+      val request = StatusRequestImpl.create(status, document);
 
       final IPdfSigner signer = status.getBackend().getPdfSigner();
 
@@ -237,7 +237,7 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
     }
   }
 
-  @NonNull StatusRequestImpl.Stage2 processCertificate(
+  static @NonNull StatusRequestImpl.Stage2 processCertificate(
       @NonNull StatusRequestImpl.Stage1 request, @NonNull iaik.x509.X509Certificate certificate,
       @NonNull String pdfFilter, @NonNull String pdfSubFilter) throws PdfAsException
   {
@@ -282,10 +282,10 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
       log.debug("ByteRange: {}", byteRange);
     }
 
-    return new StatusRequestImpl.Stage2(this, status, signatureData, byteRange, requestedSignature);
+    return new StatusRequestImpl.Stage2(status, signatureData, byteRange, requestedSignature);
   }
 
-  @NonNull StatusRequestImpl.Stage3 processSignature(
+  static @NonNull StatusRequestImpl.Stage3 processSignature(
       @NonNull StatusRequestImpl.Stage2 request, byte @NonNull[] signatureValue) throws PDFASError
   {
     final OperationStatus status = request.getStatus();

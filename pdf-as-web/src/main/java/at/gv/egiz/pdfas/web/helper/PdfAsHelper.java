@@ -506,19 +506,17 @@ public class PdfAsHelper {
     session.setAttribute(PDF_SL_INTERACTIVE, connector);
         
     // prepare first document
-    IPlainSigner signer = createPlainSigner(connector);
-        
     String qrCodeContent = PdfAsHelper.getQRCodeContent(request);
     
     DocumentToSign documentToSign = pdfAsRequest.next();
     PdfAsHelper.setPDFFileName(request, documentToSign.getFileName());
     
     return buildPdfasStatusRequestToSignSingleDocument(documentToSign,
-        session, signer, pdfAsRequest.getCoreParams(), qrCodeContent, config);                    
+        pdfAsRequest.getCoreParams(), qrCodeContent, config);
         
   }
 
-  private static @NonNull StatusRequest.Stage1 buildPdfasStatusRequestToSignSingleDocument(DocumentToSign pdfToSign, HttpSession session, IPlainSigner signer,
+  private static @NonNull StatusRequest.Stage1 buildPdfasStatusRequestToSignSingleDocument(DocumentToSign pdfToSign,
       CoreSignParams coreSignParams, String qrCodeContent, Configuration config) throws WriterException, IOException, PdfAsException, PDFASError {
         
     // Generate Sign Parameter

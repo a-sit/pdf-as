@@ -115,7 +115,6 @@ public class PdfAsHelper {
     
     private static final String PDF_PROCESSING_REQUEST = "PDF_PROCESSING_REQUEST";
     private static final String PDF_STATUS = "PDF_STATUS";
-    private static final String PDF_SL_CONNECTOR = "PDF_SL_CONNECTOR";
     private static final String PDF_STATISTICS = "PDF_STATISTICS";
     private static final String PDF_SL_INTERACTIVE = "PDF_SL_INTERACTIVE";
     private static final String PDF_LOCALE = "PDF_LOCALE";
@@ -506,7 +505,7 @@ public class PdfAsHelper {
     session.setAttribute(PDF_SL_INTERACTIVE, connector);
         
     // prepare first document
-    IPlainSigner signer = getSignerFromConnector(connector, session);
+    IPlainSigner signer = new PAdESSigner(createSLConnector(connector));
         
     String qrCodeContent = PdfAsHelper.getQRCodeContent(request);
     
@@ -568,14 +567,12 @@ public class PdfAsHelper {
     
   }
 
-  private static @NonNull IPlainSigner getSignerFromConnector(Connector connector, HttpSession session) throws PdfAsWebException {
-    val slConnector = switch(connector) {
+  private static @NonNull ISLConnector createSLConnector(Connector connector) throws PdfAsWebException {
+    return switch(connector) {
         case BKU, ONLINEBKU, MOBILEBKU -> new BKUSLConnector(generateBKUURL(connector));
         case SECLAYER20 -> new SL20Connector(WebConfiguration.getSecurityLayer20URL());
         default -> throw new PdfAsWebException("Invalid connector (bku | onlinebku | mobilebku | sl20)");
     };
-    session.setAttribute(PDF_SL_CONNECTOR, slConnector);
-    return new PAdESSigner(slConnector);
   }
     
     public static byte[] getCertificate(
@@ -678,7 +675,7 @@ public class PdfAsHelper {
         PdfAsHelper.checkConnectorSupported(connector, null);
 
         if (connector == Connector.BKU || connector == Connector.ONLINEBKU || connector == Connector.MOBILEBKU) {
-            BKUSLConnector bkuSLConnector = (BKUSLConnector) session.getAttribute(PDF_SL_CONNECTOR);
+            ISLConnector bkuSLConnector = createSLConnector(connector);
 
             if (statusRequest instanceof StatusRequest.Stage1 statusRequest1) {
                 log.debug("Needing Certificate from BKU");
@@ -712,7 +709,7 @@ public class PdfAsHelper {
         PdfAsHelper.checkConnectorSupported(connector, null);
 
         //load connector
-        ISLConnector slConnector = (ISLConnector) session.getAttribute(PDF_SL_CONNECTOR);
+        ISLConnector slConnector = createSLConnector(connector);
         
         JsonSecurityUtils joseTools = JsonSecurityUtils.getInstance();
         if (!joseTools.isInitialized())

@@ -142,6 +142,7 @@ public class PDFData extends HttpServlet {
         statisticEvent.setTimestampNow();
         StatisticFrontend.getInstance().storeEvent(statisticEvent);
         statisticEvent.setLogged(true);
+        PdfAsHelper.setStatisticEvent(request, response, statisticEvent);
       }
     }
     
@@ -255,6 +256,7 @@ public class PDFData extends HttpServlet {
           statisticEvent.setTimestampNow();
           StatisticFrontend.getInstance().storeEvent(statisticEvent);
           statisticEvent.setLogged(true);
+          PdfAsHelper.setStatisticEvent(request, response, statisticEvent);
         }
       }
 

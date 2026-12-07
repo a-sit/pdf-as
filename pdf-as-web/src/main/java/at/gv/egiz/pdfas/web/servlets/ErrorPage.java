@@ -103,6 +103,7 @@ public class ErrorPage extends HttpServlet {
 					statisticEvent.setTimestampNow();
 					StatisticFrontend.getInstance().storeEvent(statisticEvent);
 					statisticEvent.setLogged(true);
+					PdfAsHelper.setStatisticEvent(request, response, statisticEvent);
 				}
 			}
 

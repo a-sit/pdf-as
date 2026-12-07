@@ -509,6 +509,7 @@ public class PdfAsHelper {
     String qrCodeContent = PdfAsHelper.getQRCodeContent(request);
     
     DocumentToSign documentToSign = pdfAsRequest.next();
+    session.setAttribute(PDF_PROCESSING_REQUEST, pdfAsRequest);
     PdfAsHelper.setPDFFileName(request, documentToSign.getFileName());
     
     return buildPdfasStatusRequestToSignSingleDocument(documentToSign,

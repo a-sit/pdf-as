@@ -612,12 +612,15 @@ public class PdfAsHelper {
         return baos.toByteArray();
     }
 
-    public static StatusRequest getStatusRequest(HttpSession session) throws PDFASError {
+    public static @NonNull StatusRequest getStatusRequest(HttpSession session) throws PDFASError {
         if (session == null) {
             throw new PDFASError(ERROR_SIG_INVALID_STATUS, "No HTTP session");
         }
         String persisted = (String) session.getAttribute(PDF_STATUS);
-        return persisted == null ? null : StatusRequest.restoreFromString(pdfAs, persisted);
+        if (persisted == null) {
+            throw new PDFASError(ERROR_SIG_INVALID_STATUS, "No signing status in HTTP session");
+        }
+        return StatusRequest.restoreFromString(pdfAs, persisted);
     }
 
     public static void setStatusRequest(@NonNull HttpSession session, @NonNull StatusRequest statusRequest)

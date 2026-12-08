@@ -39,8 +39,8 @@ public class InMemoryRequestStore implements IRequestStore {
   // expires after 10 minutes
   private static final long DEFAULT_EXPIRATION = 10 * 60 * 1000;
   
-  private Map<String, Pair<PdfasSignRequest, StatisticEvent>> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
-  private Map<String, PdfasSignResponse> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
+  private Map<String, Pair<byte[], byte[]>> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
+  private Map<String, byte[]> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
   
 	public InMemoryRequestStore() {
 		  
@@ -50,7 +50,7 @@ public class InMemoryRequestStore implements IRequestStore {
 	public String createNewStoreEntry(PdfasSignRequest request, StatisticEvent event) {
 		UUID id = UUID.randomUUID();
 		String sid = id.toString();
-		this.reqStore.put(sid, new Pair<>(request, event));
+		this.reqStore.put(sid, new Pair<>(RequestStoreJson.serialize(request), RequestStoreJson.serialize(event)));
 		return sid;
 	}
 
@@ -58,8 +58,10 @@ public class InMemoryRequestStore implements IRequestStore {
 	public Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(String id) {
 		if(reqStore.containsKey(id)) {
 			val storeEntry = reqStore.get(id);
+			val request = RequestStoreJson.deserialize(storeEntry.getFirst(), PdfasSignRequest.class);
+			val event = RequestStoreJson.deserialize(storeEntry.getSecond(), StatisticEvent.class);
 			reqStore.remove(id);
-			return storeEntry;
+			return new Pair<>(request, event);
 		}
 		
 		return null;
@@ -68,7 +70,7 @@ public class InMemoryRequestStore implements IRequestStore {
   @Override
   public String createNewResponseEntry(PdfasSignResponse response) {
     String sid = UUID.randomUUID().toString();
-    this.respStore.put(sid, response);
+    this.respStore.put(sid, RequestStoreJson.serialize(response));
     return sid;
     
   }
@@ -76,7 +78,7 @@ public class InMemoryRequestStore implements IRequestStore {
   @Override
   public PdfasSignResponse fetchStoreResponse(String id) {
     if (respStore.containsKey(id)) {
-      PdfasSignResponse response = respStore.get(id);
+      PdfasSignResponse response = RequestStoreJson.deserialize(respStore.get(id), PdfasSignResponse.class);
       respStore.remove(id);
       return response;
       

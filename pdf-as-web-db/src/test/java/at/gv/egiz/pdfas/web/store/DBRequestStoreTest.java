@@ -1,7 +1,13 @@
 package at.gv.egiz.pdfas.web.store;
 
-import lombok.NonNull;
 import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
+import at.gv.egiz.pdfas.api.processing.CoreSignParams;
+import at.gv.egiz.pdfas.api.processing.DocumentToSign;
+import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
+import at.gv.egiz.pdfas.api.processing.SignedDocument;
+import at.gv.egiz.pdfas.api.ws.PDFASSignParameters.Connector;
+import at.gv.egiz.pdfas.api.ws.PDFASVerificationResponse;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import lombok.SneakyThrows;
@@ -12,9 +18,12 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Random;
+import java.util.List;
+import java.util.Map;
 
 public class DBRequestStoreTest {
+  private static IRequestStore store;
+
   @BeforeAll
   @SneakyThrows
   public static void configureH2Hibernate() {
@@ -35,32 +44,34 @@ public class DBRequestStoreTest {
 
     WebConfiguration.configure(
         new ByteArrayInputStream(config.getBytes(StandardCharsets.UTF_8)));
-  }
-
-  public static @NonNull String azstring(int length) {
-    return
-        new Random().ints(97,123).limit(length)
-            .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
-            .toString();
+    store = new DBRequestStore();
   }
 
   @Test
   void signRequestRoundTrip() {
-    val store = new DBRequestStore();
-
     val request = new PdfasSignRequest();
-    val requestId = azstring(32);
-    request.setRequestID(requestId);
+    request.setRequestID("request");
+    val parameters = new CoreSignParams();
+    parameters.setConnector(Connector.MOBILEBKU);
+    parameters.setOverrides(Map.of("key", "value"));
+    request.setCoreParams(parameters);
+    val document = new DocumentToSign();
+    document.setInputData(new byte[] {0, 1, 2, 3});
+    document.setFileName("Dokument ü.pdf");
+    request.addDocumentToSign(document);
 
     val event = new StatisticEvent();
-    val filesize = (new Random().nextInt(42, 123456));
     event.setSource(StatisticEvent.Source.SOAP);
     event.setOperation(StatisticEvent.Operation.SIGN);
     event.setStatus(StatisticEvent.Status.OK);
     event.setDevice("mobile");
     event.setProfileId("SIGNATURBLOCK_DE_SMALL");
-    event.setFilesize(filesize);
+    event.setFilesize(4096);
     event.setTimestampNow();
+    event.setStart(123);
+    event.setEnd(456);
+    event.setLogged(true);
+    event.setError(new ErrorData("Fehler ü", List.of("frame"), "PDFASError", 4711L));
 
     val id = store.createNewStoreEntry(request, event);
     Assertions.assertNotNull(id);
@@ -68,19 +79,27 @@ public class DBRequestStoreTest {
     val fetchedPair = store.fetchStoreEntry(id);
     Assertions.assertNotNull(fetchedPair);
 
-    val fetchedSignRequest = fetchedPair.getFirst();
-    Assertions.assertNotNull(fetchedSignRequest);
-    Assertions.assertEquals(requestId, fetchedSignRequest.getRequestID());
-
-    val fetchedEvent = fetchedPair.getSecond();
-    Assertions.assertNotNull(fetchedEvent);
-    Assertions.assertEquals(StatisticEvent.Source.SOAP, fetchedEvent.getSource());
-    Assertions.assertEquals(StatisticEvent.Operation.SIGN, fetchedEvent.getOperation());
-    Assertions.assertEquals(StatisticEvent.Status.OK, fetchedEvent.getStatus());
-    Assertions.assertEquals("mobile", fetchedEvent.getDevice());
-    Assertions.assertEquals("SIGNATURBLOCK_DE_SMALL", fetchedEvent.getProfileId());
-    Assertions.assertEquals(filesize, fetchedEvent.getFilesize());
+    Assertions.assertEquals(request, fetchedPair.getFirst());
+    Assertions.assertEquals(event, fetchedPair.getSecond());
 
     Assertions.assertNull(store.fetchStoreEntry(id));
   }
+
+  @Test
+  void signResponseRoundTrip() {
+    val verification = new PDFASVerificationResponse();
+    verification.setSignerCertificate(new byte[] {4, 5, 6});
+    verification.setCertificateCode(99);
+    val document = SignedDocument.builder().outputData(new byte[] {0, 1, 2, 3})
+        .fileName("signed.pdf").signingTimestamp(123L).signerCertificate("certificate")
+        .verificationResponse(verification).build();
+    val response = PdfasSignResponse.builder().requestId("request").transactionId("transaction")
+        .signedPdf(document).signedPdf(document).build();
+
+    val id = store.createNewResponseEntry(response);
+    Assertions.assertNotNull(id);
+    Assertions.assertEquals(response, store.fetchStoreResponse(id));
+    Assertions.assertNull(store.fetchStoreResponse(id));
+  }
+
 }

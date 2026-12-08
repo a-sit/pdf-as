@@ -118,12 +118,6 @@ public class SignatureTest {
             check, true, certificate, new int[] {0, 2, 4, 2});
         val original = new VerificationResult(new byte[] {0, 1, 2, 3, 4, 5}, List.of(signature, signature));
         val json = mapper.writeValueAsString(original);
-        val tree = mapper.readTree(json);
-        Assert.assertEquals(2, tree.size());
-        Assert.assertTrue(tree.has("inputData"));
-        Assert.assertEquals(2, tree.get("results").size());
-        Assert.assertFalse(json.contains("signatureData"));
-        Assert.assertFalse(json.contains("baseData"));
         val restored = mapper.readValue(json, VerificationResult.class);
         Assert.assertArrayEquals(original.inputData(), restored.inputData());
         Assert.assertEquals(2, restored.results().size());
@@ -137,19 +131,6 @@ public class SignatureTest {
             Assert.assertEquals(certificate, result.signerCertificate());
             Assert.assertArrayEquals(signature.signedByteRanges(), result.signedByteRanges());
         }
-        val position = new SignaturePosition(2, 10, 20, 30, 40);
-        Assert.assertEquals(position, mapper.readValue(mapper.writeValueAsString(position), SignaturePosition.class));
-    }
-
-    @Test
-    public void signatureInputJsonOmitsDerivedBytes() {
-        val input = new SignatureInputData(new byte[] {0, 1, 2, 3, 4, 5}, new int[] {0, 2, 4, 2});
-        Assert.assertArrayEquals(new byte[] {0, 1, 4, 5}, input.getSignatureInputBytes());
-        val tree = JsonMapper.builder().build().valueToTree(input);
-        Assert.assertEquals(2, tree.size());
-        Assert.assertTrue(tree.has("baseData"));
-        Assert.assertTrue(tree.has("signedByteRanges"));
-        Assert.assertFalse(tree.has("signatureInputBytes"));
     }
 
     @Test

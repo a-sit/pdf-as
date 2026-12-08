@@ -5,6 +5,9 @@ import at.gv.egiz.pdfas.lib.api.ByteArrayDataSource;
 import at.gv.egiz.pdfas.lib.api.Configuration;
 import at.gv.egiz.pdfas.lib.api.PdfAs;
 import at.gv.egiz.pdfas.lib.api.PdfAsFactory;
+import at.gv.egiz.pdfas.lib.api.StatusRequest;
+import at.gv.egiz.pdfas.lib.impl.json.X509CertificateModule;
+import at.gv.egiz.pdfas.lib.impl.verify.VerifyResultImpl;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
 import lombok.val;
 import org.junit.*;
@@ -12,6 +15,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.junit.runners.BlockJUnit4ClassRunner;
 import org.zeroturnaround.zip.ZipUtil;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
@@ -79,6 +83,61 @@ public class SignatureTest {
         Assert.assertEquals("saved", restored.getValue("test.override"));
         Assert.assertEquals("local-profile", restored.getValue("sig_obj.type.default"));
         Assert.assertNull(localPdfAs.getConfiguration().getValue("test.override"));
+    }
+
+    @Test
+    public void certificateJsonRoundTrip() throws Exception {
+        val parameter = PdfAsFactory.createSignParameter(pdfAs.getConfiguration());
+        val certificate = getKeystoreSigner("test-key").getCertificate(parameter);
+        val result = new VerifyResultImpl();
+        result.setSignerCertificate(certificate);
+        val mapper = JsonMapper.builder().addModule(new X509CertificateModule()).build();
+
+        Assert.assertEquals(certificate, mapper.readValue(mapper.writeValueAsString(result),
+            VerifyResultImpl.class).getSignerCertificate());
+
+        result.setSignerCertificate(null);
+        Assert.assertNull(mapper.readValue(mapper.writeValueAsString(result),
+            VerifyResultImpl.class).getSignerCertificate());
+    }
+
+    @Test
+    public void signingStagesRoundTrip() throws Exception {
+        val parameter = PdfAsFactory.createSignParameter(pdfAs.getConfiguration());
+        parameter.setSignatureProfileId("SIGNATURBLOCK_SMALL_EN_NOTE");
+        parameter.setTransactionId("snapshot-test");
+        parameter.getConfiguration().setValue("test.override", "saved");
+        val localBase = pdfAs.getConfiguration();
+        localBase.setValue("test.node", "local");
+        val localPdfAs = PdfAsFactory.createPdfAs(localBase);
+        val signer = getKeystoreSigner("test-key");
+        val certificate = signer.getCertificate(parameter);
+
+        val original1 = pdfAs.startSign(parameter, getInputPdf("align.pdf"));
+        val persisted1 = StatusRequest.persistToString(original1);
+        parameter.setTransactionId("changed");
+        parameter.getConfiguration().setValue("test.override", "changed");
+        val stage1 = (StatusRequest.Stage1) StatusRequest.restoreFromString(localPdfAs, persisted1);
+        Assert.assertEquals("snapshot-test", stage1.getSignParameter().getTransactionId());
+        Assert.assertEquals("saved", stage1.getSignParameter().getConfiguration().getValue("test.override"));
+        Assert.assertEquals("local", stage1.getSignParameter().getConfiguration().getValue("test.node"));
+
+        val original2 = stage1.setCertificate(certificate, signer.getPDFFilter(), signer.getPDFSubFilter());
+        val signature = signer.sign(original2.getSignatureData(), original2.getSignatureDataByteRange(),
+            original2.getSignParameter(), original2.getRequestedSignature());
+        val stage2 = (StatusRequest.Stage2) StatusRequest.restoreFromString(
+            localPdfAs, StatusRequest.persistToString(original2));
+
+        val expected = new ByteArrayOutputStream();
+        val expectedResult = original2.setSignature(signature).finishSign(expected);
+        val stage3 = (StatusRequest.Stage3) StatusRequest.restoreFromString(
+            localPdfAs, StatusRequest.persistToString(stage2.setSignature(signature)));
+        val output = new ByteArrayOutputStream();
+        val result = stage3.finishSign(output);
+        Assert.assertArrayEquals(expected.toByteArray(), output.toByteArray());
+        Assert.assertEquals(certificate, result.getSignerCertificate());
+        Assert.assertEquals(expectedResult.getSignaturePosition().getPage(), result.getSignaturePosition().getPage());
+        Assert.assertEquals(expectedResult.getProcessInformations(), result.getProcessInformations());
     }
 
     @Test

@@ -48,9 +48,6 @@ public class VerifyResultImpl implements VerifyResult {
     private SignatureCheck manifestCheckCode;
     @Setter @Getter
 	private SignatureInputData signatureData;
-	// Jackson session-storage port: add a property-specific codec through a session-mapper mix-in.
-	// Serialize only getEncoded() as Base64 DER; reconstruct with new iaik.x509.X509Certificate(bytes).
-	// Preserve nulls and keep Jackson configuration out of this library.
 	@Setter @Getter
     private X509Certificate signerCertificate;
 

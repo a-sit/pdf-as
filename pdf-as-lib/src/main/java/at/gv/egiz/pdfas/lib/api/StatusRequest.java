@@ -31,6 +31,7 @@ import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
+import at.gv.egiz.pdfas.lib.impl.StatusRequestImpl;
 import lombok.NonNull;
 
 /**
@@ -38,6 +39,17 @@ import lombok.NonNull;
  */
 public interface StatusRequest {
     public @NonNull SignParameter getSignParameter();
+
+    /** Serializes this object to an opaque string. It can be restored using {@link restoreFromString}. */
+    public static @NonNull String persistToString(@NonNull StatusRequest request) throws PDFASError {
+        return StatusRequestImpl.persistToString(request);
+    }
+
+    /** Deserializes this object from the opaque string returned by {@link persistToString}. */
+    public static @NonNull StatusRequest restoreFromString(@NonNull PdfAs pdfAs, @NonNull String persisted)
+        throws PDFASError {
+        return StatusRequestImpl.restoreFromString(pdfAs, persisted);
+    }
 
     /** A {@link StatusRequest} that has just been initialized, and is waiting for certificate data.
      * @see StatusRequest#getSignParameter() getSignParameter()  */

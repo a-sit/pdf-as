@@ -33,7 +33,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 
 public class PAdESVerifier implements IVerifyFilter, PAdESConstants {
 
@@ -45,17 +45,11 @@ public class PAdESVerifier implements IVerifyFilter, PAdESConstants {
 	}
 
     @Override
-	public List<VerifyResult> verify(SignatureInputData signedData, byte[] signature,
-                                     Date verificationTime, IVerifier verifier)
+	public List<SignatureVerificationResult> verify(SignatureInputData signedData, byte[] signature,
+                                                    Date verificationTime, IVerifier verifier)
 			throws PdfAsException {
 		
-		List<VerifyResult> verifieResults = verifier.verify(signature, signedData, verificationTime);
-		for(int i =0; i < verifieResults.size();i++) {
-			VerifyResultImpl result = (VerifyResultImpl)verifieResults.get(i);
-			result.setSignatureData(signedData);
-		}
-		
-		return verifieResults;
+		return verifier.verify(signature, signedData, verificationTime);
 	}
 
 	public @NonNull List<FilterEntry> getFiters() {

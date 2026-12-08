@@ -9,7 +9,7 @@ import at.gv.egiz.pdfas.common.utils.ThrowableUtils.nonFatalOrThrow
 import at.gv.egiz.pdfas.lib.api.IConfigurationConstants
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter
 import at.gv.egiz.pdfas.lib.impl.ErrorExtractor
-import at.gv.egiz.pdfas.lib.impl.SignaturePositionImpl
+import at.gv.egiz.pdfas.lib.api.SignaturePosition
 import at.gv.egiz.pdfas.lib.impl.configuration.SignatureProfileConfiguration
 import at.gv.egiz.pdfas.lib.impl.pdfbox3.PDFBOXObject
 import at.gv.egiz.pdfas.lib.impl.pdfbox3.PDFBoxPlaceholderExtractor.signaturePlaceholderId
@@ -60,14 +60,8 @@ import java.io.IOException
 import java.security.cert.X509Certificate
 import java.util.*
 
-private fun makeSignaturePositionImpl(i: PositioningInstruction, o: IPDFVisualObject) =
-    SignaturePositionImpl().also { position ->
-        position.x = i.x
-        position.y = i.y
-        position.page = i.page
-        position.height = o.height
-        position.width = o.width
-    }
+private fun makeSignaturePosition(i: PositioningInstruction, o: IPDFVisualObject) =
+    SignaturePosition(i.page, i.x, i.y, o.width, o.height)
 
 object PDFBOXSigner : IPdfSigner<PDFBOXObject> {
     private val logger = LoggerFactory.getLogger(PDFBOXSigner::class.java)
@@ -384,7 +378,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject> {
                     logger.debug("Resulting sign rotation: ${positioningInstruction.rotation}")
 
                     requestedSignature.signaturePosition =
-                        makeSignaturePositionImpl(positioningInstruction, visualObject)
+                        makeSignaturePosition(positioningInstruction, visualObject)
                 }
 
                 if (signatureProfileSettings.isPDFA() || signatureProfileSettings.isPDFA3) {
@@ -497,7 +491,7 @@ object PDFBOXSigner : IPdfSigner<PDFBOXObject> {
                 val targetRes = resolution.toFloat()
                 val factor = targetRes / stdRes
 
-                requestedSignature.signaturePosition = makeSignaturePositionImpl(positioningInstruction, visualObject)
+                requestedSignature.signaturePosition = makeSignaturePosition(positioningInstruction, visualObject)
                 val pageImage =
                     PDFAsVisualSignature.build(
                         pdfObject,

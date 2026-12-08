@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import at.gv.egiz.pdfas.lib.api.PdfAs;
 import at.gv.egiz.pdfas.lib.impl.ErrorExtractor;
 import jakarta.jws.WebService;
 import jakarta.xml.ws.WebServiceException;
@@ -56,7 +55,7 @@ import at.gv.egiz.pdfas.api.ws.PdfasSignedDocument;
 import at.gv.egiz.pdfas.api.ws.VerificationLevel;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.filter.UserAgentFilter;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
@@ -472,16 +471,16 @@ public class PDFASSigningImpl implements PDFASSigning {
   
       }
   
-      VerifyResult verifyResult = null;
+      SignatureVerificationResult verifyResult = null;
       if (request.getVerificationLevel() != null &&
           request.getVerificationLevel().equals(
               VerificationLevel.FULL_CERT_PATH)) {
-        final List<VerifyResult> verResults = PdfAsHelper
+        final List<SignatureVerificationResult> verResults = PdfAsHelper
             .synchronousVerify(
                 el.getOutputData(),
                 -1,
                 SignatureVerificationLevel.FULL_VERIFICATION,
-                preProcessor);
+                preProcessor).results();
   
         if (verResults.size() < 1) {
           throw new WebServiceException(
@@ -489,12 +488,12 @@ public class PDFASSigningImpl implements PDFASSigning {
         }
         verifyResult = verResults.get(verResults.size() - 1);
       } else {
-        final List<VerifyResult> verResults = PdfAsHelper
+        final List<SignatureVerificationResult> verResults = PdfAsHelper
             .synchronousVerify(
                 el.getOutputData(),
                 -1,
                 SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION,
-                preProcessor);
+                preProcessor).results();
   
         if (verResults.size() < 1) {
           throw new WebServiceException(
@@ -505,7 +504,7 @@ public class PDFASSigningImpl implements PDFASSigning {
   
       }
   
-      if (verifyResult.getValueCheckCode().getCode() == 0) {
+      if (verifyResult.valueCheckCode().code() == 0) {
         statisticEvent.setStatus(Status.OK);
         statisticEvent.setEndNow();
         statisticEvent.setTimestampNow();
@@ -515,7 +514,7 @@ public class PDFASSigningImpl implements PDFASSigning {
         
       } else {
         statisticEvent.setStatus(Status.ERROR);
-        statisticEvent.setErrorCode(verifyResult.getValueCheckCode().getCode());
+        statisticEvent.setErrorCode(verifyResult.valueCheckCode().code());
         statisticEvent.setEndNow();
         statisticEvent.setTimestampNow();
         statisticEvent.setFilesize(el.getOutputData().length);
@@ -524,9 +523,9 @@ public class PDFASSigningImpl implements PDFASSigning {
       }
   
       el.getVerificationResponse().setCertificateCode(
-          verifyResult.getCertificateCheck().getCode());
+          verifyResult.certificateCheck().code());
       el.getVerificationResponse().setValueCode(
-          verifyResult.getValueCheckCode().getCode());
+          verifyResult.valueCheckCode().code());
 
     } else {
       log.debug("Implicite signature-verification skipped by configuration");

@@ -6,12 +6,12 @@ import java.util.List;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.common.settings.ISettings;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import lombok.NonNull;
 
 public interface IVerifier {
-	public @NonNull List<VerifyResult> verify(byte[] signature,
-			SignatureInputData signedData, Date verificationTime) throws PdfAsException;
+	public @NonNull List<SignatureVerificationResult> verify(byte[] signature,
+                                                             SignatureInputData signedData, Date verificationTime) throws PdfAsException;
 	
 	public void setConfiguration(ISettings config);
 	

@@ -16,7 +16,7 @@ import at.gv.egiz.pdfas.lib.api.sign.IPlainSigner
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter
 import at.gv.egiz.pdfas.lib.api.signSuspend
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore
 import jakarta.activation.DataSource
@@ -84,10 +84,10 @@ class SignVerifyTest {
                 .apply(config)
                 .let { captureSignSuspend(it, pdf, signer) }
 
-        fun doVerify(pdf: DataSource, config: VerifyParameter.()->Unit = {}) : List<VerifyResult> =
+        fun doVerify(pdf: DataSource, config: VerifyParameter.()->Unit = {}) : List<SignatureVerificationResult> =
             PdfAsFactory.createVerifyParameter(pdfAs.configuration).apply {
                 signatureVerificationLevel = VerifyParameter.SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION
-            }.apply(config).let { pdfAs.verify(it, pdf) }
+            }.apply(config).let { pdfAs.verify(it, pdf).results() }
 
         @JvmStatic
         @BeforeClass
@@ -396,7 +396,7 @@ class SignVerifyTest {
             assertArrayEquals(certificate.encoded, result.signerCertificate.encoded)
             assertTrue(
                 doVerify(ByteArrayDataSource(output.toByteArray()))
-                    .single().isVerificationDone)
+                    .single().verificationDone())
         }
     }
 
@@ -423,11 +423,16 @@ class SignVerifyTest {
     @Test
     fun signVerify() {
         val signedPdf = captureSign(getInputPdf("align.pdf"), getKeystoreSigner("test-key"))
-        val verificationResult = doVerify(ByteArrayDataSource(signedPdf))
+        val parameter = PdfAsFactory.createVerifyParameter(pdfAs.configuration).apply {
+            signatureVerificationLevel = VerifyParameter.SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION
+        }
+        val verification = pdfAs.verify(parameter, ByteArrayDataSource(signedPdf))
+        assertArrayEquals(signedPdf, verification.inputData())
+        val verificationResult = verification.results()
         assertEquals(1, verificationResult.size)
         verificationResult[0].let {
-            assertTrue(it.isVerificationDone)
-            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
+            assertTrue(it.verificationDone())
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate())
         }
     }
 
@@ -441,7 +446,7 @@ class SignVerifyTest {
             assertEquals(1, document.signatureFields.single().widgets.single().structParent)
             assertEquals(2, document.documentCatalog.structureTreeRoot.parentTreeNextKey)
         }
-        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().verificationDone())
     }
 
     @Test
@@ -454,7 +459,7 @@ class SignVerifyTest {
             assertEquals(1, document.signatureFields.single().widgets.single().structParent)
             assertEquals(2, document.documentCatalog.structureTreeRoot.parentTreeNextKey)
         }
-        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().verificationDone())
     }
 
     @Test
@@ -463,7 +468,7 @@ class SignVerifyTest {
             isPlaceHolderSearchEnabled = true
             configuration.setValue(IConfigurationConstants.PLACEHOLDER_SEARCH_ENABLED, "true")
         }
-        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().verificationDone())
     }
 
     @Test
@@ -476,8 +481,8 @@ class SignVerifyTest {
         val verificationResult = doVerify(ByteArrayDataSource(signedPdf))
         assertEquals(1, verificationResult.size)
         verificationResult[0].let {
-            assertTrue(it.isVerificationDone)
-            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
+            assertTrue(it.verificationDone())
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate())
         }
     }
 
@@ -489,8 +494,8 @@ class SignVerifyTest {
         val verificationResult = doVerify(ByteArrayDataSource(signedPdf))
         assertEquals(1, verificationResult.size)
         verificationResult[0].let {
-            assertTrue(it.isVerificationDone)
-            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate)
+            assertTrue(it.verificationDone())
+            assertEquals(getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)), it.signerCertificate())
         }
     }
 
@@ -583,7 +588,7 @@ class SignVerifyTest {
         Loader.loadPDF(output).use { document ->
             assertEquals(fieldName, document.signatureFields.single().alternateFieldName)
         }
-        assertTrue(doVerify(ByteArrayDataSource(output)).single().isVerificationDone)
+        assertTrue(doVerify(ByteArrayDataSource(output)).single().verificationDone())
     }
 
     @Test
@@ -638,7 +643,7 @@ class SignVerifyTest {
             }
             assertTrue(doVerify(ByteArrayDataSource(output)) {
                 whichSignature = 1
-            }.single().isVerificationDone)
+            }.single().verificationDone())
 
             val error = assertThrows<PDFASError> {
                 doVerify(ByteArrayDataSource(output))

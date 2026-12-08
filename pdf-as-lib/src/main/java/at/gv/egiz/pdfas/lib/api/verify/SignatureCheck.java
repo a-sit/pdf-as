@@ -23,13 +23,13 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.lib.api.verify;
 
-public interface SignatureCheck {
+public record SignatureCheck(
 	/**
 	 * Returns the response code of the check.
 	 * 
 	 * @return Returns the response code of the check.
 	 */
-	public int getCode();
+	int code,
 
 	/**
 	 * Returns the textual response message of the check (corresponding to the
@@ -38,5 +38,5 @@ public interface SignatureCheck {
 	 * @return Returns the textual response message of the check (corresponding
 	 *         to the code).
 	 */
-	public String getMessage();
-}
+	String message
+) { }

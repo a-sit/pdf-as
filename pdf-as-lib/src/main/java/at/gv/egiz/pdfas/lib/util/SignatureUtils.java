@@ -10,8 +10,6 @@ import org.slf4j.LoggerFactory;
 
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
-import at.gv.egiz.pdfas.lib.impl.verify.VerifyResultImpl;
 import iaik.asn1.ObjectID;
 import iaik.asn1.structures.Attribute;
 import iaik.cms.CMSException;
@@ -29,8 +27,9 @@ public class SignatureUtils implements ErrorConstants {
     /**
      * Verifies the CMS signature for the given input.
      * Throws if the signature is invalid.
+     * @return the verified signer's certificate
      */
-  public static @NonNull VerifyResult verifySignature(byte[] signature, byte[] input)
+  public static @NonNull X509Certificate verifySignature(byte[] signature, byte[] input)
       throws PDFASError {
     // List<VerifyResult> results = new ArrayList<VerifyResult>();
     try {
@@ -52,7 +51,6 @@ public class SignatureUtils implements ErrorConstants {
       }
       // verify the signatures
       // for (int i = 0; i < signerInfos.length; i++) {
-      final VerifyResultImpl verifyResult = new VerifyResultImpl();
       // results.add(verifyResult);
       try {
         logger.debug("Signature Algo: {}, Digest {}",
@@ -116,7 +114,7 @@ public class SignatureUtils implements ErrorConstants {
         // if the signature is OK the certificate of the
         // signer is returned
         logger.debug("Signature OK");
-        verifyResult.setSignerCertificate(signer_cert);
+        return signer_cert;
 
       } catch (final SignatureException ex) {
         // if the signature is not OK a SignatureException
@@ -127,13 +125,10 @@ public class SignatureUtils implements ErrorConstants {
                     signerInfos[0].getSignerIdentifier())
                     .getSubjectDN(), ex);
 
-        verifyResult.setSignerCertificate(signedData
-            .getCertificate(signerInfos[0].getSignerIdentifier()));
         throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, ex);
         
       }
 
-      return verifyResult;
       // }
     } catch (final CMSException e) {
       throw new PDFASError(ERROR_SIG_INVALID_BKU_SIG, e);

@@ -25,45 +25,44 @@ package at.gv.egiz.pdfas.lib.api.verify;
 
 import java.security.cert.X509Certificate;
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
-import at.gv.egiz.pdfas.lib.impl.verify.SignatureInputData;
 
-public interface VerifyResult {
+public record SignatureVerificationResult(
 	/**
 	 * Returns if the verification was possible or could not even be started.
-	 * see {@link #getVerificationError()} for details.
+	 * see {@link #verificationError()} for details.
 	 * 
 	 * @return
 	 */
-	public boolean isVerificationDone();
+	boolean verificationDone,
 
 	/**
 	 * Returns verification error data if any. Shows that the verification
-	 * could not be started. See {@link #isVerificationDone()}.
+	 * could not be started. See {@link #verificationDone()}.
 	 * 
 	 * @return
 	 */
-	public ErrorData getVerificationError();
+	ErrorData verificationError,
 
 	/**
 	 * Returns the result of the certificate check.
 	 * 
 	 * @return Returns the result of the certificate check.
 	 */
-	public SignatureCheck getCertificateCheck();
+	SignatureCheck certificateCheck,
 
 	/**
 	 * Returns the result of the value (and hash) check.
 	 * 
 	 * @return Returns the result of the value (and hash) check.
 	 */
-	public SignatureCheck getValueCheckCode();
+	SignatureCheck valueCheckCode,
 
 	/**
 	 * Returns the result of the manifest check.
 	 * 
 	 * @return Returns the result of the manifest check.
 	 */
-	public SignatureCheck getManifestCheckCode();
+	SignatureCheck manifestCheckCode,
 
 	/**
 	 * Returns true, if the signer's certificate is a qualified certificate.
@@ -71,17 +70,14 @@ public interface VerifyResult {
 	 * @return Returns true, if the signer's certificate is a qualified
 	 *         certificate.
 	 */
-	public boolean isQualifiedCertificate();
+	boolean qualifiedCertificate,
 	
 	/**
 	 * Gets the signer certificate
 	 * @return
 	 */
-	public X509Certificate getSignerCertificate();
-	
-	/**
-	 * Gets the signed data for the signature
-	 * @return
-	 */
-	public SignatureInputData getSignatureData();
-}
+	X509Certificate signerCertificate,
+
+    /** Byte ranges covered by this signature in the shared input document. */
+    int[] signedByteRanges
+) { }

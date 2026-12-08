@@ -7,7 +7,13 @@ import at.gv.egiz.pdfas.lib.api.PdfAs;
 import at.gv.egiz.pdfas.lib.api.PdfAsFactory;
 import at.gv.egiz.pdfas.lib.api.StatusRequest;
 import at.gv.egiz.pdfas.lib.impl.json.X509CertificateModule;
-import at.gv.egiz.pdfas.lib.impl.verify.VerifyResultImpl;
+import at.gv.egiz.pdfas.lib.api.SignaturePosition;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureCheck;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
+import at.gv.egiz.pdfas.lib.impl.verify.SignatureInputData;
+import at.gv.egiz.pdfas.lib.util.SignatureUtils;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
 import lombok.val;
 import org.junit.*;
@@ -23,6 +29,7 @@ import java.io.IOException;
 import java.security.KeyStore;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 
 @RunWith(BlockJUnit4ClassRunner.class)
@@ -89,16 +96,60 @@ public class SignatureTest {
     public void certificateJsonRoundTrip() throws Exception {
         val parameter = PdfAsFactory.createSignParameter(pdfAs.getConfiguration());
         val certificate = getKeystoreSigner("test-key").getCertificate(parameter);
-        val result = new VerifyResultImpl();
-        result.setSignerCertificate(certificate);
+        val result = new SignatureVerificationResult(false, null, null, null, null, false, certificate, null);
         val mapper = JsonMapper.builder().addModule(new X509CertificateModule()).build();
 
         Assert.assertEquals(certificate, mapper.readValue(mapper.writeValueAsString(result),
-            VerifyResultImpl.class).getSignerCertificate());
+            SignatureVerificationResult.class).signerCertificate());
 
-        result.setSignerCertificate(null);
-        Assert.assertNull(mapper.readValue(mapper.writeValueAsString(result),
-            VerifyResultImpl.class).getSignerCertificate());
+        val withoutCertificate = new SignatureVerificationResult(false, null, null, null, null, false, null, null);
+        Assert.assertNull(mapper.readValue(mapper.writeValueAsString(withoutCertificate),
+            SignatureVerificationResult.class).signerCertificate());
+    }
+
+    @Test
+    public void verificationRecordsJsonRoundTrip() throws Exception {
+        val mapper = JsonMapper.builder().addModule(new X509CertificateModule()).build();
+        val certificate = getKeystoreSigner("test-key").getCertificate(
+            PdfAsFactory.createSignParameter(pdfAs.getConfiguration()));
+        val check = new SignatureCheck(99, "not checked");
+        val error = new ErrorData("Verification detail", List.of("frame"), "PDFASError", 4711L);
+        val signature = new SignatureVerificationResult(true, error, check, new SignatureCheck(0, "OK"),
+            check, true, certificate, new int[] {0, 2, 4, 2});
+        val original = new VerificationResult(new byte[] {0, 1, 2, 3, 4, 5}, List.of(signature, signature));
+        val json = mapper.writeValueAsString(original);
+        val tree = mapper.readTree(json);
+        Assert.assertEquals(2, tree.size());
+        Assert.assertTrue(tree.has("inputData"));
+        Assert.assertEquals(2, tree.get("results").size());
+        Assert.assertFalse(json.contains("signatureData"));
+        Assert.assertFalse(json.contains("baseData"));
+        val restored = mapper.readValue(json, VerificationResult.class);
+        Assert.assertArrayEquals(original.inputData(), restored.inputData());
+        Assert.assertEquals(2, restored.results().size());
+        for (val result : restored.results()) {
+            Assert.assertTrue(result.verificationDone());
+            Assert.assertTrue(result.qualifiedCertificate());
+            Assert.assertEquals(error, result.verificationError());
+            Assert.assertEquals(check, result.certificateCheck());
+            Assert.assertEquals(signature.valueCheckCode(), result.valueCheckCode());
+            Assert.assertEquals(check, result.manifestCheckCode());
+            Assert.assertEquals(certificate, result.signerCertificate());
+            Assert.assertArrayEquals(signature.signedByteRanges(), result.signedByteRanges());
+        }
+        val position = new SignaturePosition(2, 10, 20, 30, 40);
+        Assert.assertEquals(position, mapper.readValue(mapper.writeValueAsString(position), SignaturePosition.class));
+    }
+
+    @Test
+    public void signatureInputJsonOmitsDerivedBytes() {
+        val input = new SignatureInputData(new byte[] {0, 1, 2, 3, 4, 5}, new int[] {0, 2, 4, 2});
+        Assert.assertArrayEquals(new byte[] {0, 1, 4, 5}, input.getSignatureInputBytes());
+        val tree = JsonMapper.builder().build().valueToTree(input);
+        Assert.assertEquals(2, tree.size());
+        Assert.assertTrue(tree.has("baseData"));
+        Assert.assertTrue(tree.has("signedByteRanges"));
+        Assert.assertFalse(tree.has("signatureInputBytes"));
     }
 
     @Test
@@ -125,6 +176,12 @@ public class SignatureTest {
         val original2 = stage1.setCertificate(certificate, signer.getPDFFilter(), signer.getPDFSubFilter());
         val signature = signer.sign(original2.getSignatureData(), original2.getSignatureDataByteRange(),
             original2.getSignParameter(), original2.getRequestedSignature());
+        Assert.assertEquals(certificate, SignatureUtils.verifySignature(signature, original2.getSignatureData()));
+        val tamperedInput = original2.getSignatureData().clone();
+        tamperedInput[0] ^= 1;
+        val error = Assert.assertThrows(PDFASError.class,
+            () -> SignatureUtils.verifySignature(signature, tamperedInput));
+        Assert.assertEquals(PDFASError.ERROR_SIG_INVALID_BKU_SIG, error.getCode());
         val stage2 = (StatusRequest.Stage2) StatusRequest.restoreFromString(
             localPdfAs, StatusRequest.persistToString(original2));
 
@@ -136,7 +193,7 @@ public class SignatureTest {
         val result = stage3.finishSign(output);
         Assert.assertArrayEquals(expected.toByteArray(), output.toByteArray());
         Assert.assertEquals(certificate, result.getSignerCertificate());
-        Assert.assertEquals(expectedResult.getSignaturePosition().getPage(), result.getSignaturePosition().getPage());
+        Assert.assertEquals(expectedResult.getSignaturePosition().page(), result.getSignaturePosition().page());
         Assert.assertEquals(expectedResult.getProcessInformations(), result.getProcessInformations());
     }
 

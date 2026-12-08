@@ -48,7 +48,6 @@ import jakarta.activation.DataSource;
 import lombok.*;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.module.SimpleModule;
 
 import static at.gv.egiz.pdfas.common.exceptions.ErrorConstants.ERROR_SIG_INVALID_STATUS;
 
@@ -138,8 +137,6 @@ public class StatusRequestImpl {
 
   private static final JsonMapper SNAPSHOT_MAPPER = JsonMapper.builder()
       .addModule(new X509CertificateModule())
-      .addModule(new SimpleModule()
-          .addAbstractTypeMapping(SignaturePosition.class, SignaturePositionImpl.class))
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
       .build();
 

@@ -29,10 +29,9 @@ import at.gv.e_government.reference.namespace.moa._20020822_.VerifyCMSSignatureR
 import at.gv.e_government.reference.namespace.moa._20020822_.VerifyCMSSignatureResponseType;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.lib.impl.verify.IVerifier;
-import at.gv.egiz.pdfas.lib.impl.verify.SignatureCheckImpl;
-import at.gv.egiz.pdfas.lib.impl.verify.VerifyResultImpl;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureCheck;
 import iaik.x509.X509Certificate;
 
 @Slf4j
@@ -47,9 +46,9 @@ public class MOAVerifier implements IVerifier {
 	private String moaTrustProfile;
 
 	
-	public @NonNull List<VerifyResult> verify(byte[] signature, SignatureInputData signatureContent,
-			Date verificationTime) throws PdfAsException {
-		List<VerifyResult> resultList = new ArrayList<VerifyResult>();
+	public @NonNull List<SignatureVerificationResult> verify(byte[] signature, SignatureInputData signatureContent,
+                                                             Date verificationTime) throws PdfAsException {
+		List<SignatureVerificationResult> resultList = new ArrayList<SignatureVerificationResult>();
 		try {
 			log.info("verification with MOA @ " + this.moaEndpoint);
 
@@ -95,12 +94,9 @@ public class MOAVerifier implements IVerifier {
 			
 			List<JAXBElement<?>> verifySequence = response.getSignerInfoAndSignatureAlgorithmAndSignatureCheck();
 			
-			VerifyResultImpl result = new VerifyResultImpl();
-			
-			result.setCertificateCheck(new SignatureCheckImpl(1,""));
-			result.setValueCheckCode(new SignatureCheckImpl(1,""));
-			result.setVerificationDone(true);
-			result.setSignatureData(signatureContent);
+			SignatureCheck certificateCheck = new SignatureCheck(1, "");
+			SignatureCheck valueCheckCode = new SignatureCheck(1, "");
+			X509Certificate signerCertificate = null;
 
 			for (int i = 0; i < verifySequence.size(); i++) {
 				//
@@ -134,8 +130,7 @@ public class MOAVerifier implements IVerifier {
 										log.debug("X509 class CHILD: " + e.getValue().getClass().getName());
 										if(e.getName().getLocalPart().equals("X509Certificate")) {
 											if(e.getValue() instanceof byte[]) {
-												X509Certificate signerCertificate = new X509Certificate((byte[])e.getValue());
-												result.setSignerCertificate(signerCertificate);
+												signerCertificate = new X509Certificate((byte[])e.getValue());
 											}
 										}
 									} /*else if(o instanceof ElementNSImpl) {
@@ -158,11 +153,11 @@ public class MOAVerifier implements IVerifier {
 
 					CheckResultType checkResult = (CheckResultType)element.getValue();
 
-					result.setValueCheckCode(new SignatureCheckImpl(
+					valueCheckCode = new SignatureCheck(
 							checkResult.getCode().intValue(),
 							(checkResult.getInfo() != null) ?
 									checkResult.getInfo().toString() : ""
-								));
+								);
 
 				} else if(element.getName().getLocalPart().equals("CertificateCheck")) {
 
@@ -172,16 +167,17 @@ public class MOAVerifier implements IVerifier {
 
 					CheckResultType checkResult = (CheckResultType)element.getValue();
 
-					result.setCertificateCheck(new SignatureCheckImpl(
+					certificateCheck = new SignatureCheck(
 							checkResult.getCode().intValue(),
 							(checkResult.getInfo() != null) ?
 									checkResult.getInfo().toString() : ""
-								));
+								);
 				}
 
 				log.debug(" ---------------------- ");
 			}
-			resultList.add(result);
+			resultList.add(new SignatureVerificationResult(true, null, certificateCheck, valueCheckCode, null, false,
+					signerCertificate, signatureContent.getSignedByteRanges()));
 		} catch (Throwable e) {
 			log.warn("Verification failed", nonFatalOrThrow(e));
 			throw new PdfAsException("error.pdf.verify.02", e);

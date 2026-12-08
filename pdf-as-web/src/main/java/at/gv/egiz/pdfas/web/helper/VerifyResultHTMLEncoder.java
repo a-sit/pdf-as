@@ -9,13 +9,13 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 
 public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 
 	public void produce(HttpServletRequest request,
-			HttpServletResponse response, List<VerifyResult> results) throws IOException {
+			HttpServletResponse response, List<SignatureVerificationResult> results) throws IOException {
 		StringBuilder sb = new StringBuilder();
 		
 		sb.append("<html><head><title></title></head><body>");
@@ -38,22 +38,22 @@ public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 		sb.append("</tr>");
 		
 		for (int i = 0; i < results.size(); i++) {
-			VerifyResult result = results.get(i);
+			SignatureVerificationResult result = results.get(i);
 			sb.append("<tr>");
 			
 			sb.append("<td>" + i + "</td>");			
 			
-			if (result.isVerificationDone()) {
+			if (result.verificationDone()) {
 				sb.append("<td>YES</td>");
-				int certCode = result.getCertificateCheck().getCode();
-				String certMessage = result.getCertificateCheck().getMessage();
+				int certCode = result.certificateCheck().code();
+				String certMessage = result.certificateCheck().message();
 
-				int valueCode = result.getValueCheckCode().getCode();
-				String valueMessage = result.getValueCheckCode().getMessage();
+				int valueCode = result.valueCheckCode().code();
+				String valueMessage = result.valueCheckCode().message();
 
-				ErrorData error = result.getVerificationError();
+				ErrorData error = result.verificationError();
 				
- 				X509Certificate cert = (X509Certificate)result.getSignerCertificate();
+				X509Certificate cert = (X509Certificate)result.signerCertificate();
 				
 				sb.append("<td>" + cert.getSubjectDN().getName() + "</td>");
 				sb.append("<td>" + certCode + "</td>");
@@ -65,7 +65,7 @@ public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 				} else {
 					sb.append("<td>-</td>");
 				}
-				if(result.isQualifiedCertificate()) {
+				if(result.qualifiedCertificate()) {
 					sb.append("<td><a href=\"signCert;jsessionid=" + request.getSession().getId() + 
 						"?SIGID=" + i + "\">here</a> (QC)</td>");
 				} else {

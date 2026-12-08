@@ -29,28 +29,19 @@ import java.util.Date;
 import java.util.List;
 
 import at.gv.egiz.pdfas.lib.impl.verify.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 
 public class PKCS7DetachedVerifier implements IVerifyFilter, PKCS7DetachedConstants {
     
     public PKCS7DetachedVerifier() {}
 
     @Override
-    public List<VerifyResult> verify(SignatureInputData signedData, byte[] signature,
-                                     Date verificationTime, IVerifier verifier)
+    public List<SignatureVerificationResult> verify(SignatureInputData signedData, byte[] signature,
+                                                    Date verificationTime, IVerifier verifier)
             throws PdfAsException {
         
-        List<VerifyResult> verifieResults = verifier.verify(signature, signedData, verificationTime);
-        for (VerifyResult verifieResult : verifieResults) {
-            VerifyResultImpl result = (VerifyResultImpl) verifieResult;
-            result.setSignatureData(signedData);
-        }
-        
-        return verifieResults;
+        return verifier.verify(signature, signedData, verificationTime);
         
         
     }

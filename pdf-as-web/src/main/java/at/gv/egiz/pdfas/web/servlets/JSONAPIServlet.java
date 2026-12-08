@@ -26,7 +26,7 @@ import at.gv.egiz.pdfas.api.ws.PDFASSignParameters;
 import at.gv.egiz.pdfas.api.ws.PDFASSignParameters.Connector;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.exception.PdfAsWebException;
 import at.gv.egiz.pdfas.web.filter.UserAgentFilter;
@@ -158,14 +158,14 @@ public class JSONAPIServlet extends HttpServlet {
                 
                 PdfasSignResponse pdfasSignResponse = PdfAsHelper.synchronousServerSignature(data);
                                 
-                VerifyResult verifyResult = null;
+                SignatureVerificationResult verifyResult = null;
 
-                List<VerifyResult> verResults = PdfAsHelper
+                List<SignatureVerificationResult> verResults = PdfAsHelper
                            .synchronousVerify(
                                     pdfasSignResponse.getSignedPdfs().get(0).getOutputData(),
                                     -1,
                                     VerifyParameter.SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION,
-                                    null);
+                                    null).results();
 
                 if (verResults.size() != 1) {
                    throw new ServletException(
@@ -173,7 +173,7 @@ public class JSONAPIServlet extends HttpServlet {
                 }
                 verifyResult = verResults.get(0);
 
-                if(verifyResult.getValueCheckCode().getCode() == 0) {
+                if(verifyResult.valueCheckCode().code() == 0) {
                     statisticEvent.setStatus(StatisticEvent.Status.OK);
                     statisticEvent.setEndNow();
                     statisticEvent.setTimestampNow();
@@ -181,7 +181,7 @@ public class JSONAPIServlet extends HttpServlet {
                     statisticEvent.setLogged(true);
                 } else {
                     statisticEvent.setStatus(StatisticEvent.Status.ERROR);
-                    statisticEvent.setErrorCode(verifyResult.getValueCheckCode().getCode());
+                    statisticEvent.setErrorCode(verifyResult.valueCheckCode().code());
                     statisticEvent.setEndNow();
                     statisticEvent.setTimestampNow();
                     StatisticFrontend.getInstance().storeEvent(statisticEvent);
@@ -189,8 +189,8 @@ public class JSONAPIServlet extends HttpServlet {
                 }
 
                 jsonResponse.put(JSON_OUTPUT, Base64.encodeBase64String(pdfasSignResponse.getSignedPdfs().get(0).getOutputData()));
-                jsonResponse.put(JSON_OUTPUT_SIG, verifyResult.getValueCheckCode().getCode());
-                jsonResponse.put(JSON_OUTPUT_CER, verifyResult.getCertificateCheck().getCode());
+                jsonResponse.put(JSON_OUTPUT_SIG, verifyResult.valueCheckCode().code());
+                jsonResponse.put(JSON_OUTPUT_CER, verifyResult.certificateCheck().code());
 
             } else {
 

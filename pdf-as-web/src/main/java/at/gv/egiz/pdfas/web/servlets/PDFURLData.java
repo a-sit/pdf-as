@@ -1,7 +1,9 @@
 package at.gv.egiz.pdfas.web.servlets;
 
 import at.gv.egiz.pdfas.common.utils.PDFUtils;
+import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.lib.api.StatusRequest;
+import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,7 +16,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 public class PDFURLData extends HttpServlet {
-    private static final String PDF_STATUS = "PDF_STATUS";
 
 
     private static final Logger logger = LoggerFactory.getLogger(PDFURLData.class);
@@ -48,7 +49,13 @@ public class PDFURLData extends HttpServlet {
                            HttpServletResponse response) throws ServletException, IOException {
 
         HttpSession session = request.getSession(false);
-        if (session == null || !(session.getAttribute(PDF_STATUS) instanceof StatusRequest.Stage2 statusRequest)) {
+        StatusRequest status;
+        try {
+            status = PdfAsHelper.getStatusRequest(session);
+        } catch (PDFASError e) {
+            throw new ServletException(e);
+        }
+        if (!(status instanceof StatusRequest.Stage2 statusRequest)) {
             logger.info("No document awaiting signature in session");
             response.sendError(500, "no signed data found");
             return;

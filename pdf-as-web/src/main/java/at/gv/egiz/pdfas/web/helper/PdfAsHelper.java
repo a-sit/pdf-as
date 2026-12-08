@@ -23,6 +23,8 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.web.helper;
 
+import static at.gv.egiz.pdfas.common.exceptions.ErrorConstants.ERROR_SIG_INVALID_STATUS;
+
 import java.awt.Image;
 import java.awt.image.RenderedImage;
 import java.io.ByteArrayOutputStream;
@@ -491,7 +493,7 @@ public class PdfAsHelper {
         session.setAttribute(PDF_PROCESSING_REQUEST, pdfAsRequest);
     
         StatusRequest.Stage1 statusRequest = initializeSigningContextForNewDocument(request, connector, pdfAsRequest);
-        session.setAttribute(PDF_STATUS, statusRequest);
+        setStatusRequest(session, statusRequest);
     
     }
 
@@ -610,18 +612,25 @@ public class PdfAsHelper {
         return baos.toByteArray();
     }
 
-    public static boolean checkDataUrlAccess(HttpServletRequest request) throws Exception {
-        HttpSession session = request.getSession(false);
-        
-        if(session != null) {
-            Object statusObject = session
-                    .getAttribute(PDF_STATUS);
-            if (statusObject instanceof StatusRequest.Stage1 || statusObject instanceof StatusRequest.Stage2) {
-                return true;
-            }
+    public static @NonNull StatusRequest getStatusRequest(HttpSession session) throws PDFASError {
+        if (session == null) {
+            throw new PDFASError(ERROR_SIG_INVALID_STATUS, "No HTTP session");
         }
+        String persisted = (String) session.getAttribute(PDF_STATUS);
+        if (persisted == null) {
+            throw new PDFASError(ERROR_SIG_INVALID_STATUS, "No signing status in HTTP session");
+        }
+        return StatusRequest.restoreFromString(pdfAs, persisted);
+    }
 
-        return false;
+    public static void setStatusRequest(@NonNull HttpSession session, @NonNull StatusRequest statusRequest)
+            throws PDFASError {
+        session.setAttribute(PDF_STATUS, StatusRequest.persistToString(statusRequest));
+    }
+
+    public static boolean checkDataUrlAccess(HttpServletRequest request) throws Exception {
+        StatusRequest statusObject = getStatusRequest(request.getSession(false));
+        return statusObject instanceof StatusRequest.Stage1 || statusObject instanceof StatusRequest.Stage2;
     }
     
     public static void injectCertificate(HttpServletRequest request,
@@ -630,8 +639,7 @@ public class PdfAsHelper {
             ServletContext context) throws Exception {
 
         HttpSession session = request.getSession();
-        StatusRequest statusRequest = (StatusRequest) session
-                .getAttribute(PDF_STATUS);
+        StatusRequest statusRequest = getStatusRequest(session);
         val plainSigner = createPlainSigner(
             (Connector) session.getAttribute(PDF_SL_INTERACTIVE));
 
@@ -643,7 +651,7 @@ public class PdfAsHelper {
         val statusRequest2 = statusRequest1.setCertificate(certificate,
                 plainSigner.getPDFFilter(),
                 plainSigner.getPDFSubFilter());
-        session.setAttribute(PDF_STATUS, statusRequest2);
+        setStatusRequest(session, statusRequest2);
 
         PdfAsHelper.processRequestAndWriteHTTPResponse(request, response, context);
     }
@@ -656,7 +664,7 @@ public class PdfAsHelper {
         log.debug("Got CMS Signature Response");
 
         HttpSession session = request.getSession();
-        Object statusRequest = session.getAttribute(PDF_STATUS);
+        StatusRequest statusRequest = getStatusRequest(session);
 
         if (!(statusRequest instanceof StatusRequest.Stage2 statusRequest2)) {
             throw new PdfAsWebException("No Signature running in session:"
@@ -664,7 +672,7 @@ public class PdfAsHelper {
         }
 
         val statusRequest3 = statusRequest2.setSignature(cmsSignature);
-        session.setAttribute(PDF_STATUS, statusRequest3);
+        setStatusRequest(session, statusRequest3);
 
         PdfAsHelper.processRequestAndWriteHTTPResponse(request, response, context);
     }
@@ -673,7 +681,7 @@ public class PdfAsHelper {
                                         HttpServletResponse response, ServletContext context)
             throws Exception {
         HttpSession session = request.getSession();
-        Object statusRequest = session.getAttribute(PDF_STATUS);
+        StatusRequest statusRequest = getStatusRequest(session);
 
         Connector connector = (Connector) session.getAttribute(PDF_SL_INTERACTIVE);
         PdfAsHelper.checkConnectorSupported(connector, null);
@@ -706,7 +714,7 @@ public class PdfAsHelper {
     ) throws Exception {
 
         HttpSession session = request.getSession();
-        Object statusRequestGeneric = session.getAttribute(PDF_STATUS);
+        StatusRequest statusRequestGeneric = getStatusRequest(session);
         PdfasSignRequest pdfAsRequest = (PdfasSignRequest) session.getAttribute(PDF_PROCESSING_REQUEST);
 
         Connector connector = (Connector) session.getAttribute(PDF_SL_INTERACTIVE);
@@ -996,7 +1004,7 @@ public class PdfAsHelper {
                       plainSigner.getPDFFilter(),
                       plainSigner.getPDFSubFilter());
 
-              session.setAttribute(PDF_STATUS, nextStatusRequest2);
+              setStatusRequest(session, nextStatusRequest2);
 
               // recurse
               PdfAsHelper.processRequestAndWriteHTTPResponse(request, response, context);

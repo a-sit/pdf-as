@@ -27,16 +27,30 @@ import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.utils.ByteRange;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
+import at.gv.egiz.pdfas.lib.api.Configuration;
+import at.gv.egiz.pdfas.lib.api.PdfAs;
+import at.gv.egiz.pdfas.lib.api.SignaturePosition;
+import at.gv.egiz.pdfas.lib.impl.json.X509CertificateModule;
+import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
+import at.gv.egiz.sl.util.BKUHeader;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.security.cert.X509Certificate;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import at.gv.egiz.pdfas.lib.api.StatusRequest;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.impl.status.OperationStatus;
 import jakarta.activation.DataSource;
 import lombok.*;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
+
+import static at.gv.egiz.pdfas.common.exceptions.ErrorConstants.ERROR_SIG_INVALID_STATUS;
 
 public class StatusRequestImpl {
 
@@ -119,6 +133,111 @@ public class StatusRequestImpl {
       } catch (Throwable e) {
         throw ErrorExtractor.searchPdfAsError(e, status);
       }
+    }
+  }
+
+  private static final JsonMapper SNAPSHOT_MAPPER = JsonMapper.builder()
+      .addModule(new X509CertificateModule())
+      .addModule(new SimpleModule()
+          .addAbstractTypeMapping(SignaturePosition.class, SignaturePositionImpl.class))
+      .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+      .build();
+
+  public static @NonNull String persistToString(@NonNull StatusRequest request) throws PDFASError {
+    try {
+      final Snapshot snapshot;
+      if (request instanceof Stage1 stage) {
+        snapshot = new Snapshot(1, 1, ParameterData.from(stage.getSignParameter()),
+            stage.status.getMetaInformations(), stage.originalDocument, null, null, null);
+      } else if (request instanceof Stage2 stage) {
+        val signature = stage.requestedSignature;
+        snapshot = new Snapshot(1, 2, ParameterData.from(stage.getSignParameter()),
+            stage.status.getMetaInformations(), stage.signatureData, stage.signatureDataByteRange,
+            new RequestedData(signature.getCertificate(), signature.getPdfFilter(), signature.getPdfSubFilter(),
+                signature.getSignatureProfileID(), signature.getSignaturePosition(), signature.getTablePos().getWidth()),
+            null);
+      } else if (request instanceof Stage3 stage) {
+        snapshot = new Snapshot(1, 3, ParameterData.from(stage.getSignParameter()),
+            stage.status.getMetaInformations(), stage.signedDocument, null, null,
+            new ResultData(stage.signResult.getSignerCertificate(), stage.signResult.getSignaturePosition()));
+      } else {
+        throw new IllegalArgumentException("Unsupported signing stage");
+      }
+      return SNAPSHOT_MAPPER.writeValueAsString(snapshot);
+    } catch (Exception e) {
+      throw PDFASError.wrap(ERROR_SIG_INVALID_STATUS, e);
+    }
+  }
+
+  public static @NonNull StatusRequest restoreFromString(@NonNull PdfAs pdfAs, @NonNull String persisted)
+      throws PDFASError {
+    try {
+      val snapshot = SNAPSHOT_MAPPER.readValue(persisted, Snapshot.class);
+      if (snapshot.version != 1) {
+        throw new IllegalArgumentException("Unsupported signing snapshot version");
+      }
+      val status = new OperationStatus(snapshot.parameters.restore(pdfAs));
+      status.getMetaInformations().putAll(snapshot.metadata);
+      return switch (snapshot.stage) {
+        case 1 -> new Stage1(status, snapshot.document);
+        case 2 -> {
+          val saved = snapshot.requestedSignature;
+          val signature = new RequestedSignature(status, (iaik.x509.X509Certificate) saved.certificate,
+              saved.pdfFilter, saved.pdfSubFilter);
+          signature.setSignatureProfileID(Objects.requireNonNull(saved.profile));
+          if (saved.position != null) signature.setSignaturePosition(saved.position);
+          signature.getTablePos().setWidth(saved.tableWidth);
+          yield new Stage2(status, snapshot.document, snapshot.byteRange, signature);
+        }
+        case 3 -> new Stage3(status, snapshot.document,
+            new SignResultImpl(snapshot.result.certificate, snapshot.result.position, status.getMetaInformations()));
+        default -> throw new IllegalArgumentException("Unsupported signing stage");
+      };
+    } catch (Exception e) {
+      throw PDFASError.wrap(ERROR_SIG_INVALID_STATUS, e);
+    }
+  }
+
+  private record Snapshot(int version, int stage, ParameterData parameters, Map<String, String> metadata,
+                          byte[] document, ByteRange byteRange, RequestedData requestedSignature, ResultData result) { }
+
+  private record RequestedData(X509Certificate certificate, String pdfFilter, String pdfSubFilter,
+                               String profile, SignaturePosition position, float tableWidth) { }
+
+  private record ResultData(X509Certificate certificate, SignaturePosition position) { }
+
+  private record HeaderData(String name, String value) { }
+
+  private record ParameterData(Map<String, String> overrides, String profile, String position,
+                               String placeholderId, boolean placeholderSearchEnabled, String transactionId,
+                               Map<String, String> preprocessorArguments, Map<String, String> signatureBlockArguments,
+                               List<HeaderData> headers) {
+    static ParameterData from(SignParameter parameter) {
+      if (parameter.getPlainSigner() != null || parameter.getOutputStream() != null
+          || parameter.getDataSource() != null
+          || (parameter instanceof SignParameterImpl impl && impl.getSuspendingSigner() != null)) {
+        throw new IllegalArgumentException("Cannot serialize to string if legacy fields (signer, output stream, data source) are present.");
+      }
+      val headers = parameter instanceof BKUHeaderHolder holder
+          ? holder.getProcessInfo().stream().map(header -> new HeaderData(header.getName(), header.getValue())).toList()
+          : List.<HeaderData>of();
+      return new ParameterData(parameter.getConfiguration().exportOverrides(), parameter.getSignatureProfileId(),
+          parameter.getSignaturePosition(), parameter.getPlaceHolderId(), parameter.isPlaceHolderSearchEnabled(),
+          parameter.getTransactionId(), parameter.getPreprocessorArguments(),
+          parameter.getDynamicSignatureBlockArguments(), headers);
+    }
+
+    SignParameter restore(PdfAs pdfAs) throws PdfAsException {
+      val parameter = new SignParameterImpl(Configuration.restoreFromOverrides(pdfAs, overrides), null, null);
+      parameter.setSignatureProfileId(profile);
+      parameter.setSignaturePosition(position);
+      parameter.setPlaceHolderId(placeholderId);
+      parameter.setPlaceHolderSearchEnabled(placeholderSearchEnabled);
+      parameter.setTransactionId(transactionId);
+      parameter.setPreprocessorArguments(preprocessorArguments);
+      if (signatureBlockArguments != null) parameter.setDynamicSignatureBlockArguments(signatureBlockArguments);
+      for (val header : headers) parameter.getProcessInfo().add(new BKUHeader(header.name, header.value));
+      return parameter;
     }
   }
 }

@@ -71,6 +71,7 @@ repositories {
 
 dependencies {
 	api project (':pdf-as-common')
+	api 'tools.jackson.core:jackson-databind'
 	api group: 'org.apache.commons', name: 'commons-lang3', version: commonsLang3Version
     api group: 'org.apache.commons', name: 'commons-text', version: commonsTextVersion
 	api group: 'org.apache.httpcomponents', name: 'httpmime', version: '4.5.14'

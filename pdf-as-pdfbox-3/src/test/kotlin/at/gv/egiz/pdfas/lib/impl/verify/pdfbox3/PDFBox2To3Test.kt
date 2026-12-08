@@ -74,11 +74,11 @@ class PDFBox2To3Test {
             .apply {
                 signatureVerificationLevel = VerifyParameter.SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION
             }
-            .let { PDFBOXVerifier.verify(it, getInputPdf("align_signed.pdf")) }
+            .let { PDFBOXVerifier.verify(it, getInputPdf("align_signed.pdf")).results() }
         Assert.assertEquals(1, verificationResult.size)
         verificationResult[0].let {
-            Assert.assertTrue(it.isVerificationDone)
-            Assert.assertEquals(it.signerCertificate, getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)))
+            Assert.assertTrue(it.verificationDone())
+            Assert.assertEquals(it.signerCertificate(), getKeystoreSigner("test-key").getCertificate(PdfAsFactory.createSignParameter(pdfAs.configuration)))
         }
     }
 }

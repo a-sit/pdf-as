@@ -27,13 +27,12 @@ import java.util.Date;
 import java.util.List;
 
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
-import at.gv.egiz.pdfas.lib.api.Configuration;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import lombok.NonNull;
 
 public interface IVerifyFilter {
-	public List<VerifyResult> verify(SignatureInputData signedData,
-			byte[] signature, Date verificationTime,
-			IVerifier verifier) throws PdfAsException;
+	public List<SignatureVerificationResult> verify(SignatureInputData signedData,
+                                                    byte[] signature, Date verificationTime,
+                                                    IVerifier verifier) throws PdfAsException;
 	public @NonNull List<FilterEntry> getFiters();
 }

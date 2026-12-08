@@ -3,11 +3,11 @@ package at.gv.egiz.pdfas.web.servlets;
 import static org.junit.jupiter.api.Assertions.*;
 
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
-import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
-import at.gv.egiz.pdfas.lib.impl.verify.SignatureCheckImpl;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureCheck;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
 import at.gv.egiz.pdfas.lib.impl.verify.SignatureInputData;
-import at.gv.egiz.pdfas.lib.impl.verify.VerifyResultImpl;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
 import at.gv.egiz.pdfas.web.helper.VerifyResultEncoder;
@@ -42,8 +42,8 @@ class VerifyResultTest {
                 assertTrue(json.contains("\"certCode\":\"99\""));
                 assertTrue(json.contains("\"valueCode\":\"0\""));
                 assertTrue(html.contains("(QC)"));
-                assertTrue(html.contains(result.getSignerCertificate().getSubjectDN().getName()));
-                assertTrue(json.contains(result.getSignerCertificate().getSubjectDN().getName()));
+                assertTrue(html.contains(result.signerCertificate().getSubjectDN().getName()));
+                assertTrue(json.contains(result.signerCertificate().getSubjectDN().getName()));
             } else {
                 assertFalse(html.contains("Verification detail"));
                 assertFalse(json.contains("Verification detail"));
@@ -57,33 +57,42 @@ class VerifyResultTest {
         var request = new MockHttpServletRequest();
         request.setMethod("GET");
         request.setParameter("SIGID", "0");
-        PdfAsHelper.setVerificationResult(request, List.of(result));
+        var inputData = new byte[] {0, 1, 2, 3, 4, 5};
+        PdfAsHelper.setVerificationResult(request, new VerificationResult(inputData, List.of(result, result(false))));
         var certificateResponse = new MockHttpServletResponse();
         Servlet certificateServlet = new PDFSignatureCertificateData();
         certificateServlet.service(request, certificateResponse);
-        assertArrayEquals(result.getSignerCertificate().getEncoded(), certificateResponse.getContentAsByteArray());
+        assertArrayEquals(result.signerCertificate().getEncoded(), certificateResponse.getContentAsByteArray());
         var documentResponse = new MockHttpServletResponse();
         Servlet documentServlet = new PDFSignatureData();
         documentServlet.service(request, documentResponse);
-        assertArrayEquals(result.getSignatureData().getBaseData(), documentResponse.getContentAsByteArray());
-        assertArrayEquals(new byte[] {0, 1, 4, 5}, result.getSignatureData().getSignatureInputBytes());
-    }
-
-    private static VerifyResultImpl result(boolean processed) throws Exception {
-        var result = new VerifyResultImpl();
-        result.setVerificationDone(processed);
-        result.setQualifiedCertificate(true);
-        result.setCertificateCheck(new SignatureCheckImpl(99, "not checked"));
-        result.setValueCheckCode(new SignatureCheckImpl(processed ? 0 : 1, "value result"));
-        result.setVerificationException(new PDFASError(4711, "Verification detail", new Exception("Original cause")));
-        result.setSignatureData(new SignatureInputData(new byte[] {0, 1, 2, 3, 4, 5}, new int[] {0, 2, 4, 2}));
-        try (var input = VerifyResultTest.class.getResourceAsStream("/qualified.cer")) {
-            result.setSignerCertificate(new X509Certificate(input));
+        assertArrayEquals(inputData, documentResponse.getContentAsByteArray());
+        request.setParameter("SIGID", "1");
+        var secondDocumentResponse = new MockHttpServletResponse();
+        documentServlet.service(request, secondDocumentResponse);
+        assertArrayEquals(inputData, secondDocumentResponse.getContentAsByteArray());
+        for (String invalidId : new String[] {"-1", "2"}) {
+            request.setParameter("SIGID", invalidId);
+            for (Servlet servlet : new Servlet[] {documentServlet, certificateServlet}) {
+                var invalidResponse = new MockHttpServletResponse();
+                servlet.service(request, invalidResponse);
+                assertEquals(404, invalidResponse.getStatus());
+            }
         }
-        return result;
+        assertArrayEquals(new byte[] {0, 1, 4, 5},
+            new SignatureInputData(inputData, result.signedByteRanges()).getSignatureInputBytes());
     }
 
-    private static String render(VerifyResultEncoder encoder, VerifyResult result, MockHttpServletRequest request)
+    private static SignatureVerificationResult result(boolean processed) throws Exception {
+        try (var input = VerifyResultTest.class.getResourceAsStream("/qualified.cer")) {
+            return new SignatureVerificationResult(processed,
+                ErrorData.from(new PDFASError(4711, "Verification detail", new Exception("Original cause")), false),
+                new SignatureCheck(99, "not checked"), new SignatureCheck(processed ? 0 : 1, "value result"),
+                null, true, new X509Certificate(input), new int[] {0, 2, 4, 2});
+        }
+    }
+
+    private static String render(VerifyResultEncoder encoder, SignatureVerificationResult result, MockHttpServletRequest request)
             throws Exception {
         var response = new MockHttpServletResponse();
         encoder.produce(request, response, List.of(result));

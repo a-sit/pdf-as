@@ -57,7 +57,7 @@ import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.moa.MOAConnector;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSigner;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
@@ -530,34 +530,35 @@ public class Main {
 		verifyParameter.setSignatureVerificationLevel(lvl);
 		verifyParameter.setWhichSignature(which);
 
-		List<VerifyResult> results = pdfAs.verify(verifyParameter, dataSource);
+		var verification = pdfAs.verify(verifyParameter, dataSource);
+		List<SignatureVerificationResult> results = verification.results();
 
-		Iterator<VerifyResult> resultIterator = results.iterator();
+		Iterator<SignatureVerificationResult> resultIterator = results.iterator();
 
 		int idx = 0;
 		while (resultIterator.hasNext()) {
-			VerifyResult verifyResult = resultIterator.next();
-			dumpVerifyResult(verifyResult, pdfFile, idx, confOutputFile);
+			SignatureVerificationResult verifyResult = resultIterator.next();
+			dumpVerifyResult(verifyResult, verification.inputData(), pdfFile, idx, confOutputFile);
 			idx++;
 		}
 	}
 
-	private static void dumpVerifyResult(VerifyResult verifyResult,
-			String inputFile, int idx, String confOutputFile) {
+	private static void dumpVerifyResult(SignatureVerificationResult verifyResult, byte[] inputData,
+                                         String inputFile, int idx, String confOutputFile) {
 		System.out.println("Verification Result:");
 		System.out.println("\tValue Check: "
-				+ verifyResult.getValueCheckCode().getMessage() + " ["
-				+ verifyResult.getValueCheckCode().getCode() + "]");
+				+ verifyResult.valueCheckCode().message() + " ["
+				+ verifyResult.valueCheckCode().code() + "]");
 		System.out.println("\tCertificate Check: "
-				+ verifyResult.getCertificateCheck().getMessage() + " ["
-				+ verifyResult.getCertificateCheck().getCode() + "]");
+				+ verifyResult.certificateCheck().message() + " ["
+				+ verifyResult.certificateCheck().code() + "]");
 		System.out.println("\tQualified Certificate: "
-				+ verifyResult.isQualifiedCertificate());
+				+ verifyResult.qualifiedCertificate());
 		System.out.println("\tVerification done: "
-				+ verifyResult.isVerificationDone());
+				+ verifyResult.verificationDone());
 		try {
-			if (verifyResult.isVerificationDone()
-					&& verifyResult.getValueCheckCode().getCode() == 0) {
+			if (verifyResult.verificationDone()
+					&& verifyResult.valueCheckCode().code() == 0) {
 				String outputFile = null;
 
 				if (confOutputFile == null) {
@@ -581,7 +582,7 @@ public class Main {
 				File outputPdfFile = new File(outputFile);
 				FileOutputStream fos = new FileOutputStream(outputPdfFile,
 						false);
-				fos.write(verifyResult.getSignatureData().getBaseData());
+				fos.write(inputData);
 				fos.close();
 				System.out.println("\tSigned PDF: " + outputFile);
 			}

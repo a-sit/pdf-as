@@ -84,7 +84,8 @@ import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
 import at.gv.egiz.pdfas.moa.MOAConnector;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSigner;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
@@ -104,7 +105,6 @@ import at.gv.egiz.sl.util.ISLConnector;
 import at.gv.egiz.sl.util.RequestPackage;
 import at.gv.egiz.sl.util.SLMarschaller;
 import at.gv.egiz.sl20.SL20Connector;
-import at.gv.egiz.sl20.data.VerificationResult;
 import at.gv.egiz.sl20.exceptions.SL20Exception;
 import at.gv.egiz.sl20.exceptions.SLCommandoParserException;
 import at.gv.egiz.sl20.utils.SL20Constants;
@@ -292,7 +292,7 @@ public class PdfAsHelper {
         return sb.toString();
     }
 
-    public static @NonNull List<VerifyResult> synchronousVerify(
+    public static @NonNull VerificationResult synchronousVerify(
             HttpServletRequest request, HttpServletResponse response,
             byte[] pdfData) throws Exception {
         String signidxString = PdfAsParameterExtractor.getSigIdx(request);
@@ -317,7 +317,7 @@ public class PdfAsHelper {
         return pdfAs.verify(verifyParameter, dataSource);
     }
 
-    public static @NonNull List<VerifyResult> synchronousVerify(byte[] pdfData,
+    public static @NonNull VerificationResult synchronousVerify(byte[] pdfData,
                                                                                                          int signIdx, SignatureVerificationLevel lvl,
                                                                                                          Map<String, String> preProcessor) throws Exception {
         log.debug("Verifing Signature index: " + signIdx);
@@ -805,7 +805,7 @@ public class PdfAsHelper {
                 }
                 
                 //SL2.0 redirect and call commands do not require signed payload
-                VerificationResult respPayloadContainer = SL20JSONExtractorUtils.extractSL20PayLoad(
+                at.gv.egiz.sl20.data.VerificationResult respPayloadContainer = SL20JSONExtractorUtils.extractSL20PayLoad(
                         sl20Resp, joseTools, false);
                 
                 if (respPayloadContainer.isValidSigned() == null)
@@ -968,20 +968,20 @@ public class PdfAsHelper {
             }
 
             PDFASVerificationResponse verResponse = new PDFASVerificationResponse();
-            List<VerifyResult> verResults = PdfAsHelper.synchronousVerify(
+            List<SignatureVerificationResult> verResults = PdfAsHelper.synchronousVerify(
                     signedDocument, -2,
-                    PdfAsHelper.getVerificationLevel(request), null);
+                    PdfAsHelper.getVerificationLevel(request), null).results();
 
             if (verResults.size() != 1) {
                 throw new WebServiceException(
                         "Document verification failed!");
             }
-            VerifyResult verifyResult = verResults.get(0);
+            SignatureVerificationResult verifyResult = verResults.get(0);
 
             verResponse.setCertificateCode(verifyResult
-                    .getCertificateCheck().getCode());
-            verResponse.setValueCode(verifyResult.getValueCheckCode()
-                    .getCode());
+                    .certificateCheck().code());
+            verResponse.setValueCode(verifyResult.valueCheckCode()
+                    .code());
                     
             SignedDocument signPdfDoc = SignedDocument.builder()
                 .signingTimestamp(System.currentTimeMillis())
@@ -1430,23 +1430,22 @@ public class PdfAsHelper {
     }
 
     public static void setVerificationResult(HttpServletRequest request,
-            List<VerifyResult> value) {
+            VerificationResult value) {
         HttpSession session = request.getSession();
         session.setAttribute(VERIFICATION_RESULT, value);
     }
 
-    @SuppressWarnings("unchecked")
-    public static List<VerifyResult> getVerificationResult(
+    public static VerificationResult getVerificationResult(
             HttpServletRequest request) {
         HttpSession session = request.getSession();
         Object obj = session.getAttribute(VERIFICATION_RESULT);
         if (obj != null) {
             try {
-                if (!(obj instanceof List<?>)) {
+                if (!(obj instanceof VerificationResult)) {
                     log.warn("Invalid object type");
                     return null;
                 }
-                return (List<VerifyResult>) obj;
+                return (VerificationResult) obj;
             } catch (Throwable e) {
                 log.warn("Invalid object type");
             }

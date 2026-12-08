@@ -27,7 +27,6 @@ import java.io.OutputStream;
 import java.security.cert.X509Certificate;
 
 import java.awt.Image;
-import java.util.List;
 import java.util.concurrent.CompletionStage;
 
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
@@ -37,7 +36,7 @@ import at.gv.egiz.pdfas.lib.api.sign.IPlainSigner;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
 import jakarta.activation.DataSource;
 import lombok.NonNull;
 import lombok.val;
@@ -74,13 +73,13 @@ public interface PdfAs {
 	 * Verifies a document with (potentially multiple) PDF signatures.
 	 *  
 	 * @param parameter The verification parameter
-	 * @return A list of verification Results
+	 * @return The input document and a list of verification results
 	 */
-	public @NonNull List<@NonNull VerifyResult> verify(@NonNull VerifyParameter parameter, @NonNull DataSource document) throws PDFASError;
+	public @NonNull VerificationResult verify(@NonNull VerifyParameter parameter, @NonNull DataSource document) throws PDFASError;
 	/** Legacy interface that expects the {@link DataSource} to be set on the {@link VerifyParameter}.
 	 * Deprecated in favor of {@link PdfAs#verify(VerifyParameter, DataSource). */
 	@Deprecated
-	public default @NonNull List<@NonNull VerifyResult> verify(@NonNull VerifyParameter parameter) throws PDFASError {
+	public default @NonNull VerificationResult verify(@NonNull VerifyParameter parameter) throws PDFASError {
 		val input = parameter.getDataSource();
 		if (input == null) {
 			throw new IllegalArgumentException("VerifyParameter is missing dataSource for use of legacy verify().");

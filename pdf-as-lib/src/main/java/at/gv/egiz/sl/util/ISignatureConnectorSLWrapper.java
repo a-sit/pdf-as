@@ -40,7 +40,6 @@ import at.gv.egiz.pdfas.common.utils.SettingsUtils;
 import at.gv.egiz.pdfas.common.utils.StreamUtils;
 import at.gv.egiz.pdfas.lib.api.IConfigurationConstants;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
 import at.gv.egiz.pdfas.lib.impl.BKUHeaderHolder;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 import at.gv.egiz.pdfas.lib.util.SignatureUtils;
@@ -96,7 +95,7 @@ public class ISignatureConnectorSLWrapper implements ISignatureConnector {
 			CreateCMSSignatureResponseType response = connector.sendCMSRequest(
 					pack, parameter);
 
-			VerifyResult verifyResult = SignatureUtils.verifySignature(
+			X509Certificate verifiedCertificate = SignatureUtils.verifySignature(
 					response.getCMSSignature(), input);
 			if (SettingsUtils.getBooleanValue(requestedSignature
 					.getStatus().getSettings(),
@@ -111,8 +110,7 @@ public class ISignatureConnectorSLWrapper implements ISignatureConnector {
 			}
 
 			if (!StreamUtils.dataCompare(requestedSignature.getCertificate()
-					.getFingerprintSHA(), ((X509Certificate) verifyResult
-					.getSignerCertificate()).getFingerprintSHA())) {
+					.getFingerprintSHA(), verifiedCertificate.getFingerprintSHA())) {
 				throw new PDFASError(ErrorConstants.ERROR_SIG_CERTIFICATE_MISSMATCH, "Certificates missmatch!");
 			}
 

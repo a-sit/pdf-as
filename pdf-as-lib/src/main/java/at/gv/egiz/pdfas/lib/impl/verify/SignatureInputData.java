@@ -1,5 +1,6 @@
 package at.gv.egiz.pdfas.lib.impl.verify;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Value;
@@ -12,7 +13,7 @@ public class SignatureInputData {
   byte[] baseData;
   int[] signedByteRanges;
 
-  @Getter(lazy = true)
+  @Getter(lazy = true, onMethod_ = @JsonIgnore)
   byte[] signatureInputBytes = buildSignatureInputBytes();
 
   private byte @NonNull[] buildSignatureInputBytes() {

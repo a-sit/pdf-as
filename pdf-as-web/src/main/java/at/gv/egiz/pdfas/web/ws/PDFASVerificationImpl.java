@@ -4,7 +4,7 @@ import at.gv.egiz.pdfas.api.ws.*;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.filter.UserAgentFilter;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
@@ -76,30 +76,30 @@ public class PDFASVerificationImpl implements PDFASVerification {
 							VerificationLevel.INTEGRITY_ONLY)
 							.toString());
 			
-			List<VerifyResult> results = PdfAsHelper.synchronousVerify(
-					request.getInputData(), sigIdx, lvl, preProcessor);
+			List<SignatureVerificationResult> results = PdfAsHelper.synchronousVerify(
+					request.getInputData(), sigIdx, lvl, preProcessor).results();
 			
 			for(int i = 0; i < results.size(); i++) {
-				VerifyResult result = results.get(i);
+				SignatureVerificationResult result = results.get(i);
 				
 				PDFASVerifyResult webResult = new PDFASVerifyResult();
 				
 				X509Certificate cert = (X509Certificate) result
-						.getSignerCertificate();
+						.signerCertificate();
 
-				int certCode = result.getCertificateCheck().getCode();
-				String certMessage = result.getCertificateCheck().getMessage();
+				int certCode = result.certificateCheck().code();
+				String certMessage = result.certificateCheck().message();
 
-				int valueCode = result.getValueCheckCode().getCode();
-				String valueMessage = result.getValueCheckCode().getMessage();
+				int valueCode = result.valueCheckCode().code();
+				String valueMessage = result.valueCheckCode().message();
 
-				ErrorData error = result.getVerificationError();
+				ErrorData error = result.verificationError();
 				
 				webResult.setRequestID(request.getRequestID());
 				webResult.setSignatureIndex(i);
-				webResult.setProcessed(result.isVerificationDone());
+				webResult.setProcessed(result.verificationDone());
 				
-				if (result.isVerificationDone()) {
+				if (result.verificationDone()) {
 					webResult.setSignedBy(cert.getSubjectDN().getName());
 					webResult.setCertificateCode(certCode);
 					webResult.setCertificateMessage(certMessage);

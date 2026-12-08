@@ -39,7 +39,7 @@ import org.slf4j.LoggerFactory;
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
 
 public class PDFSignatureCertificateData  extends HttpServlet {
@@ -85,11 +85,11 @@ public class PDFSignatureCertificateData  extends HttpServlet {
 
 			int id = Integer.parseInt(sigID);
 
-			List<VerifyResult> vResult = PdfAsHelper
-					.getVerificationResult(request);
+			List<SignatureVerificationResult> vResult = PdfAsHelper
+					.getVerificationResult(request).results();
 
-			if (id < vResult.size()) {
-				VerifyResult res =  vResult.get(id);
+			if (id >= 0 && id < vResult.size()) {
+				SignatureVerificationResult res =  vResult.get(id);
 				
 				response.setHeader(
 						"Content-Disposition",
@@ -97,7 +97,7 @@ public class PDFSignatureCertificateData  extends HttpServlet {
 				response.setContentType("application/pkix-cert");
 				response.setHeader("X-Content-Type-Options", "nosniff");
 				OutputStream os = response.getOutputStream();
-				os.write(res.getSignerCertificate().getEncoded());
+				os.write(res.signerCertificate().getEncoded());
 				os.close();
 			} else {
 				logger.warn("Verification CERT not found! for id {} in session {}", request.getParameter(SIGN_ID), request.getSession().getId());

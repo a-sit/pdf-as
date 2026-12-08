@@ -40,9 +40,6 @@ import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import at.gv.e_government.reference.namespace.moa._20020822_.CMSContentBaseType;
 import at.gv.e_government.reference.namespace.moa._20020822_.CMSDataObjectInfoType.DataObject;
 import at.gv.e_government.reference.namespace.moa._20020822_.CreateCMSSignatureRequest;
@@ -59,7 +56,6 @@ import at.gv.egiz.pdfas.common.utils.SettingsUtils;
 import at.gv.egiz.pdfas.common.utils.StreamUtils;
 import at.gv.egiz.pdfas.lib.api.IConfigurationConstants;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 import at.gv.egiz.pdfas.lib.util.SignatureUtils;
 import at.gv.egiz.sl.util.ISignatureConnector;
@@ -257,7 +253,7 @@ public class MOAConnector implements ISignatureConnector, IConfigurationConstant
         if (resp instanceof byte[] cmsSignatureData) {
             // done the signature!
 
-            VerifyResult verifyResult = SignatureUtils.verifySignature(cmsSignatureData,
+            X509Certificate verifiedCertificate = SignatureUtils.verifySignature(cmsSignatureData,
                     input);
             if(SettingsUtils.getBooleanValue(requestedSignature.getStatus().getSettings(),
                     IConfigurationConstants.KEEP_INVALID_SIGNATURE, false)) {
@@ -270,8 +266,7 @@ public class MOAConnector implements ISignatureConnector, IConfigurationConstant
             }
 
             if (!StreamUtils.dataCompare(requestedSignature.getCertificate()
-                    .getFingerprintSHA(), ((X509Certificate) verifyResult
-                    .getSignerCertificate()).getFingerprintSHA())) {
+                    .getFingerprintSHA(), verifiedCertificate.getFingerprintSHA())) {
                 throw new PDFASError(ErrorConstants.ERROR_SIG_CERTIFICATE_MISSMATCH, "Certificates missmatch!");
             }
 

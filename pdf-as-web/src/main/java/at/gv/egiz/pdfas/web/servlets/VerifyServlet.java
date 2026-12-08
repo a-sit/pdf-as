@@ -45,7 +45,7 @@ import org.slf4j.LoggerFactory;
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
 import at.gv.egiz.pdfas.web.exception.PdfAsWebException;
 import at.gv.egiz.pdfas.web.filter.UserAgentFilter;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
@@ -311,7 +311,7 @@ public class VerifyServlet extends HttpServlet {
         
         logger.debug("Format: " + format);
         
-        List<VerifyResult> results = PdfAsHelper.synchronousVerify(pdfData, -1, lvl,
+        VerificationResult results = PdfAsHelper.synchronousVerify(pdfData, -1, lvl,
                 PdfAsParameterExtractor.getPreProcessorMap(request));
 
         PdfAsHelper.setVerificationResult(request, results);
@@ -333,7 +333,7 @@ public class VerifyServlet extends HttpServlet {
         StatisticFrontend.getInstance().storeEvent(statisticEvent);
         statisticEvent.setLogged(true);
         
-        encoder.produce(request, response, results);
+        encoder.produce(request, response, results.results());
     }
 
 }

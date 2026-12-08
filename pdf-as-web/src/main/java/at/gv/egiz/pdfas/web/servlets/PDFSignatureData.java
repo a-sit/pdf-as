@@ -25,7 +25,6 @@ package at.gv.egiz.pdfas.web.servlets;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.List;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
@@ -38,7 +37,7 @@ import org.slf4j.LoggerFactory;
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
 
 public class PDFSignatureData extends HttpServlet {
@@ -84,11 +83,10 @@ public class PDFSignatureData extends HttpServlet {
 
 			int id = Integer.parseInt(sigID);
 
-			List<VerifyResult> vResult = PdfAsHelper
+			VerificationResult vResult = PdfAsHelper
 					.getVerificationResult(request);
 
-			if (id < vResult.size()) {
-				VerifyResult res =  vResult.get(id);
+			if (id >= 0 && id < vResult.results().size()) {
 				
 				response.setHeader(
 						"Content-Disposition",
@@ -96,7 +94,7 @@ public class PDFSignatureData extends HttpServlet {
 				response.setContentType("application/pdf");
 				response.setHeader("X-Content-Type-Options", "nosniff");
 				OutputStream os = response.getOutputStream();
-				os.write(res.getSignatureData().getBaseData());
+				os.write(vResult.inputData());
 				os.close();
 			} else {
 				logger.warn("Verification DATA not found! for id {} in session {}", request.getParameter(SIGN_ID), request.getSession().getId());

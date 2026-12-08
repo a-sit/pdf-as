@@ -13,10 +13,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import at.gv.egiz.pdfas.common.exceptions.ErrorConstants;
+import at.gv.egiz.pdfas.common.exceptions.ErrorData;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureCheck;
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.exceptions.PdfAsException;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import iaik.asn1.ObjectID;
 import iaik.asn1.structures.AlgorithmID;
 import iaik.asn1.structures.Attribute;
@@ -32,10 +34,10 @@ public class IntegrityVerifier implements IVerifier {
 	private static final Logger logger = LoggerFactory
 			.getLogger(IntegrityVerifier.class);
 
-	public @NonNull List<VerifyResult> verify(byte[] signature, SignatureInputData inputData,
-			Date verificationTime) throws PdfAsException {
+	public @NonNull List<SignatureVerificationResult> verify(byte[] signature, SignatureInputData inputData,
+															 Date verificationTime) throws PdfAsException {
 		try {
-			List<VerifyResult> result = new ArrayList<VerifyResult>();
+			List<SignatureVerificationResult> result = new ArrayList<SignatureVerificationResult>();
 
 			SignedData signedData = new SignedData(inputData.getSignatureInputBytes(),
 					new AlgorithmID[] { 
@@ -56,7 +58,7 @@ public class IntegrityVerifier implements IVerifier {
 			SignerInfo[] signerInfos = signedData.getSignerInfos();
 			// verify the signatures
 			for (int i = 0; i < signerInfos.length; i++) {
-				VerifyResultImpl verifyResult = new VerifyResultImpl();
+				SignatureVerificationResult verifyResult;
 				try {
 					// verify the signature for SignerInfo at index i
 					X509Certificate signer_cert = signedData.verify(i);
@@ -121,14 +123,10 @@ public class IntegrityVerifier implements IVerifier {
 					// signer is returned
 					logger.debug("Signature OK from signer: "
 							+ signer_cert.getSubjectDN());
-					verifyResult.setSignerCertificate(signer_cert);
-					verifyResult.setValueCheckCode(new SignatureCheckImpl(0,
-							"OK"));
-					verifyResult.setManifestCheckCode(new SignatureCheckImpl(
-							99, "not checked"));
-					verifyResult.setCertificateCheck(new SignatureCheckImpl(99,
-							"not checked"));
-					verifyResult.setVerificationDone(true);
+					verifyResult = new SignatureVerificationResult(true, null,
+						new SignatureCheck(99, "not checked"), new SignatureCheck(0, "OK"),
+						new SignatureCheck(99, "not checked"), false, signer_cert,
+						inputData.getSignedByteRanges());
 				} catch (SignatureException ex) {
 					// if the signature is not OK a SignatureException
 					// is thrown
@@ -139,19 +137,13 @@ public class IntegrityVerifier implements IVerifier {
 													.getSignerIdentifier())
 											.getSubjectDN(), ex);
 
-					verifyResult.setSignerCertificate(signedData
-							.getCertificate(signerInfos[i]
-									.getSignerIdentifier()));
-					verifyResult.setValueCheckCode(new SignatureCheckImpl(1,
-							"failed to check signature"));
-					verifyResult.setManifestCheckCode(new SignatureCheckImpl(
-							99, "not checked"));
-					verifyResult.setCertificateCheck(new SignatureCheckImpl(99,
-							"not checked"));
-					verifyResult.setVerificationDone(false);
-					verifyResult
-							.setVerificationException(new PDFASError(
-									ErrorConstants.ERROR_PDF_PROCESSING_FAILED, "failed to check signature", ex));
+					verifyResult = new SignatureVerificationResult(false,
+						ErrorData.from(new PDFASError(ErrorConstants.ERROR_PDF_PROCESSING_FAILED,
+						    "failed to check signature", ex), false),
+						new SignatureCheck(99, "not checked"), new SignatureCheck(1, "failed to check signature"),
+						new SignatureCheck(99, "not checked"), false,
+						signedData.getCertificate(signerInfos[i].getSignerIdentifier()),
+						inputData.getSignedByteRanges());
 				}
 				result.add(verifyResult);
 			}

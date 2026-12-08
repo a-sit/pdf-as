@@ -54,7 +54,7 @@ import at.gv.egiz.pdfas.lib.api.preprocessor.PreProcessor;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
 import at.gv.egiz.pdfas.lib.backend.PDFASBackend;
 import at.gv.egiz.pdfas.lib.impl.backend.BackendLoader;
 import at.gv.egiz.pdfas.lib.impl.configuration.ConfigurationImpl;
@@ -187,7 +187,7 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
   }
 
   @Override
-  public @NonNull List<@NonNull VerifyResult> verify(@NonNull VerifyParameter parameter, @NonNull DataSource document)
+  public @NonNull VerificationResult verify(@NonNull VerifyParameter parameter, @NonNull DataSource document)
       throws PDFASError {
 
     verifyVerifyParameter(parameter);
@@ -293,13 +293,13 @@ public class PdfAsImpl implements PdfAs, IConfigurationConstants,
     final ByteRange byteRange = request.getSignatureDataByteRange();
     final int offset = byteRange.firstLength() + 1;
 
-    final VerifyResult verifyResult = SignatureUtils.verifySignature(
+    val verifiedCertificate = SignatureUtils.verifySignature(
         signatureValue, request.getSignatureData());
     final RequestedSignature requestedSignature = request.getRequestedSignature();
 
     if (!StreamUtils.dataCompare(
         requestedSignature.getCertificate().getFingerprintSHA(),
-        ((iaik.x509.X509Certificate) verifyResult.getSignerCertificate()).getFingerprintSHA()
+        verifiedCertificate.getFingerprintSHA()
     )) {
       throw new PDFASError(ERROR_SIG_CERTIFICATE_MISSMATCH);
     }

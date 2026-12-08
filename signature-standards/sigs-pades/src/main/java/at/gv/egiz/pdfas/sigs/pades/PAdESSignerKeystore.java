@@ -36,7 +36,6 @@ import java.security.KeyStore.PrivateKeyEntry;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
-import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Date;
@@ -54,7 +53,6 @@ import at.gv.egiz.pdfas.lib.api.IConfigurationConstants;
 import at.gv.egiz.pdfas.lib.api.PdfAsFactory;
 import at.gv.egiz.pdfas.lib.api.sign.IPlainSigner;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
 import at.gv.egiz.pdfas.lib.impl.status.RequestedSignature;
 import at.gv.egiz.pdfas.lib.util.CertificateUtils;
 import at.gv.egiz.pdfas.lib.util.SignatureUtils;
@@ -194,8 +192,7 @@ public class PAdESSignerKeystore implements IPlainSigner, PAdESConstants {
 	      ContentInfo ci = new ContentInfo(si);
 	      byte[] signature = ci.getEncoded();
 	      
-	      VerifyResult verifyResult = SignatureUtils.verifySignature(
-	          signature, input);
+	      SignatureUtils.verifySignature(signature, input);
 	      
 	      return signature;
 	    } catch (NoSuchAlgorithmException | CMSException | IOException | PDFASError | CodingException |

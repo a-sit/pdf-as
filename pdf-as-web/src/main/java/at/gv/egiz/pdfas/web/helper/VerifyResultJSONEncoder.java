@@ -4,7 +4,6 @@ import iaik.x509.X509Certificate;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.security.cert.CertificateEncodingException;
 import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,10 +12,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import at.gv.egiz.pdfas.lib.api.verify.VerifyResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
-
-import org.apache.commons.codec.binary.Base64;
 
 public class VerifyResultJSONEncoder implements VerifyResultEncoder {
 
@@ -24,28 +21,28 @@ public class VerifyResultJSONEncoder implements VerifyResultEncoder {
 			.getLogger(VerifyResultJSONEncoder.class);
 
 	public void produce(HttpServletRequest request,
-			HttpServletResponse response, List<VerifyResult> results)
+			HttpServletResponse response, List<SignatureVerificationResult> results)
 			throws IOException {
 		StringBuilder sb = new StringBuilder();
 
 		sb.append("{\"signatures\":[");
 		for (int i = 0; i < results.size(); i++) {
-			VerifyResult result = results.get(i);
+			SignatureVerificationResult result = results.get(i);
 
 			X509Certificate cert = (X509Certificate) result
-					.getSignerCertificate();
+					.signerCertificate();
 
-			int certCode = result.getCertificateCheck().getCode();
-			String certMessage = result.getCertificateCheck().getMessage();
+			int certCode = result.certificateCheck().code();
+			String certMessage = result.certificateCheck().message();
 
-			int valueCode = result.getValueCheckCode().getCode();
-			String valueMessage = result.getValueCheckCode().getMessage();
+			int valueCode = result.valueCheckCode().code();
+			String valueMessage = result.valueCheckCode().message();
 
-			ErrorData error = result.getVerificationError();
+			ErrorData error = result.verificationError();
 
 			sb.append("{");
-			if (result.isVerificationDone()) {
-				sb.append("\"processed\":\"" + result.isVerificationDone()
+			if (result.verificationDone()) {
+				sb.append("\"processed\":\"" + result.verificationDone()
 						+ "\", ");
 				sb.append("\"signedBy\":\"" + cert.getSubjectDN().getName()
 						+ "\", ");
@@ -64,7 +61,7 @@ public class VerifyResultJSONEncoder implements VerifyResultEncoder {
 				sb.append("\"signedData\":\"signData;jsessionid=" + request.getSession().getId() + 
 						"?SIGID=" + i + "\"");
 			} else {
-				sb.append("\"processed\":\"" + result.isVerificationDone()
+				sb.append("\"processed\":\"" + result.verificationDone()
 						+ "\"");
 			}
 

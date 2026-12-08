@@ -116,7 +116,10 @@ public class DBRequestStore implements IRequestStore {
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
           final Request dbRequest = session.get(Request.class, id);
-          if (dbRequest == null) return null;
+          if (dbRequest == null) {
+              tx.commit();
+              return null;
+          }
 
           final PdfasSignRequest request = dbRequest.getSignRequest();
           final StatisticEvent event = dbRequest.getStatisticEvent();
@@ -162,6 +165,10 @@ public class DBRequestStore implements IRequestStore {
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
           final Response dbResponse = session.get(Response.class, id);
+          if (dbResponse == null) {
+              tx.commit();
+              return null;
+          }
 
           final PdfasSignResponse request = dbResponse.getSignedResponse();
 

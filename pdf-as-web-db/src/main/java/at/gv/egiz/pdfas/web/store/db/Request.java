@@ -2,35 +2,40 @@ package at.gv.egiz.pdfas.web.store.db;
 
 import java.util.Date;
 
+import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
+import at.gv.egiz.pdfas.web.store.RequestStoreJson;
 import jakarta.persistence.*;
 
 import org.hibernate.annotations.GenericGenerator;
 
-import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
-
 @Entity
 @Table(name = "requests")
+@Access(AccessType.FIELD)
 public class Request {
 
-	private String uuid;	
-	private Date created;
-	private PdfasSignRequest signRequest;
-	private StatisticEvent statisticEvent;
-	
 	@Id
 	@GeneratedValue(generator = "uuid")
 	@GenericGenerator(name = "uuid", strategy = "uuid2")
 	@Column(name = "id", unique = true)
+	private String id;
+	@Column(name = "created", nullable = false)
+	private Date created;
+	@Lob
+	@Column(name = "signRequest", nullable = false)
+	private byte[] signRequest;
+	@Lob
+	@Column(name = "statisticEvent", nullable = false)
+	private byte[] statisticEvent;
+
 	public String getId() {
-		return this.uuid;
+		return this.id;
 	}
 
 	public void setId(String uuid) {
-		this.uuid = uuid;
+		this.id = uuid;
 	}
 	
-	@Column(name = "created", nullable = false)
 	public Date getCreated() {
 		return this.created;
 	}
@@ -39,23 +44,20 @@ public class Request {
 		this.created = created;
 	}
 	
-	@Column(name = "signRequest", nullable = false, length = 52428800)
 	public PdfasSignRequest getSignRequest() {
-		return this.signRequest;
+		return signRequest == null ? null : RequestStoreJson.deserialize(signRequest, PdfasSignRequest.class);
 	}
 
 	public void setSignRequest(PdfasSignRequest signRequest) {
-		this.signRequest = signRequest;
+		this.signRequest = RequestStoreJson.serialize(signRequest);
 	}
 
-	@Column(name = "statisticEvent", nullable = false, length = 52428800)
-	@Embedded
 	public StatisticEvent getStatisticEvent() {
-		return this.statisticEvent;
+		return statisticEvent == null ? null : RequestStoreJson.deserialize(statisticEvent, StatisticEvent.class);
 	}
 
 	public void setStatisticEvent(StatisticEvent statisticEvent) {
-		this.statisticEvent = statisticEvent;
+		this.statisticEvent = RequestStoreJson.serialize(statisticEvent);
 	}
 
 }

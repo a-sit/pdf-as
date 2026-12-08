@@ -5,10 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 import at.gv.egiz.pdfas.api.ws.VerificationLevel;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
+@EqualsAndHashCode
 public class PdfasSignRequest implements Serializable {
 
 	private static final long serialVersionUID = -7245405996920651806L;

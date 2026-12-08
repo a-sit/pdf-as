@@ -4,8 +4,10 @@ import java.io.Serializable;
 
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlType;
+import lombok.EqualsAndHashCode;
 
 @XmlType(name="VerificationResponse")
+@EqualsAndHashCode
 public class PDFASVerificationResponse implements Serializable {
 
 	/**

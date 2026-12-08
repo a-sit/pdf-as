@@ -1,7 +1,9 @@
 package at.gv.egiz.pdfas.web.stats;
 
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -25,6 +27,7 @@ Duration [Verbrauchte Zeit fuer diese Operation in Millisekunden, wenn feststell
  * @author Andreas Fitzek
  *
  */
+@EqualsAndHashCode
 public class StatisticEvent {
 
 	public enum Operation {
@@ -114,6 +117,7 @@ public class StatisticEvent {
 		this.timestamp = (new Date()).getTime();
 	}
 	@Transient
+	@JsonIgnore
 	public long getDuration() {
 		return this.end - this.start;
 	}

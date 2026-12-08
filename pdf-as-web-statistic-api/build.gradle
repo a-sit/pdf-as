@@ -27,6 +27,8 @@ dependencies {
 	implementation group: 'org.slf4j', name: 'slf4j-api', version: slf4jVersion
 	implementation group: 'org.apache.commons', name: 'commons-lang3', version: commonsLang3Version
 	compileOnly group: 'jakarta.persistence', name: 'jakarta.persistence-api', version: jakartaPersistenceVersion
+	implementation 'com.fasterxml.jackson.core:jackson-annotations'
+	testImplementation 'tools.jackson.core:jackson-databind'
 }
 
 tasks.register('releases', Copy) {

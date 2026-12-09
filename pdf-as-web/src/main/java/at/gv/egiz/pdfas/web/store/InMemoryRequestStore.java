@@ -24,6 +24,7 @@
 package at.gv.egiz.pdfas.web.store;
 
 import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 
 import kotlin.Pair;
@@ -33,8 +34,11 @@ import org.apache.commons.collections4.map.PassiveExpiringMap;
 import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
 import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
+import at.gv.egiz.pdfas.web.session.JsonSessionRepository;
 
-public class InMemoryRequestStore implements IRequestStore {
+public class InMemoryRequestStore extends JsonSessionRepository implements IRequestStore {
+  private record SessionEntry(byte[] json, long expires) { }
+  private final Map<String, SessionEntry> sessions = new HashMap<>();
 
   // expires after 10 minutes
   private static final long DEFAULT_EXPIRATION = 10 * 60 * 1000;
@@ -42,9 +46,25 @@ public class InMemoryRequestStore implements IRequestStore {
   private Map<String, Pair<byte[], byte[]>> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
   private Map<String, byte[]> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
   
-	public InMemoryRequestStore() {
-		  
-	}
+  @Override
+  protected synchronized byte[] load(String id) {
+    SessionEntry entry = sessions.get(id);
+    return entry == null ? null : entry.json();
+  }
+
+  @Override
+  protected synchronized boolean store(String previousId, String id, byte[] json, long expires) {
+    long now = System.currentTimeMillis();
+    sessions.entrySet().removeIf(entry -> entry.getValue().expires() <= now);
+    if (previousId != null && sessions.remove(previousId) == null) return false;
+    sessions.put(id, new SessionEntry(json, expires));
+    return true;
+  }
+
+  @Override
+  public synchronized void deleteById(String id) {
+    sessions.remove(id);
+  }
 
 	@Override
 	public String createNewStoreEntry(PdfasSignRequest request, StatisticEvent event) {

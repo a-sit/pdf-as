@@ -38,7 +38,6 @@ public class DBRequestStoreTest {
         hibernate.props.hibernate.connection.password=
         hibernate.props.hibernate.connection.pool_size=1
         hibernate.props.hibernate.connection.autocommit=false
-        hibernate.props.hibernate.hbm2ddl.auto=create-drop
         hibernate.props.hibernate.show_sql=false
         """;
 
@@ -100,6 +99,56 @@ public class DBRequestStoreTest {
     Assertions.assertNotNull(id);
     Assertions.assertEquals(response, store.fetchStoreResponse(id));
     Assertions.assertNull(store.fetchStoreResponse(id));
+  }
+
+  @Test
+  void httpSessionsAreJsonSharedAcrossNodesAndSurviveRepositoryRestart() {
+    val second = new DBRequestStore();
+    val session = store.createSession();
+    val request = new PdfasSignRequest();
+    request.setRequestID("original");
+    session.setAttribute("PDF_PROCESSING_REQUEST", request);
+    store.save(session);
+    request.setRequestID("unsaved");
+
+    val restored = second.findById(session.getId());
+    Assertions.assertNotNull(restored);
+    PdfasSignRequest restoredRequest = restored.getAttribute("PDF_PROCESSING_REQUEST");
+    Assertions.assertEquals("original", restoredRequest.getRequestID());
+    restoredRequest.setRequestID("updated");
+    second.save(restored);
+    PdfasSignRequest updated = store.findById(session.getId()).getAttribute("PDF_PROCESSING_REQUEST");
+    Assertions.assertEquals("updated", updated.getRequestID());
+    restored.removeAttribute("PDF_PROCESSING_REQUEST");
+    for (int i = 0; i < 3; i++) {
+      val oldId = restored.getId();
+      restored.changeSessionId();
+      second.save(restored);
+      Assertions.assertNull(store.findById(oldId));
+    }
+    Assertions.assertTrue(store.findById(restored.getId()).getAttributeNames().isEmpty());
+    val pendingRequest = second.findById(restored.getId());
+    store.deleteById(restored.getId());
+    Assertions.assertThrows(IllegalStateException.class, () -> second.save(pendingRequest));
+    Assertions.assertNull(second.findById(restored.getId()));
+  }
+
+  @Test
+  void httpSessionsExpireAndKeepTheirOwnTimeout() {
+    val session = store.createSession();
+    Assertions.assertEquals(java.time.Duration.ofMinutes(30), session.getMaxInactiveInterval());
+    session.setMaxInactiveInterval(java.time.Duration.ofSeconds(1));
+    session.setLastAccessedTime(java.time.Instant.now().minusSeconds(2));
+    store.save(session);
+    Assertions.assertNull(store.findById(session.getId()));
+    for (long seconds : new long[] {0, -1}) {
+      val indefinite = store.createSession();
+      indefinite.setMaxInactiveInterval(java.time.Duration.ofSeconds(seconds));
+      indefinite.setLastAccessedTime(java.time.Instant.now().minusSeconds(3600));
+      store.save(indefinite);
+      Assertions.assertNotNull(store.findById(indefinite.getId()));
+      store.deleteById(indefinite.getId());
+    }
   }
 
 }

@@ -11,7 +11,6 @@ import org.hibernate.Transaction;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.Configuration;
 import org.hibernate.query.MutationQuery;
-import org.hibernate.query.Query;
 import org.hibernate.service.ServiceRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,8 +21,10 @@ import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import at.gv.egiz.pdfas.web.store.db.Request;
 import at.gv.egiz.pdfas.web.store.db.Response;
+import at.gv.egiz.pdfas.web.store.db.HttpSessionEntry;
+import at.gv.egiz.pdfas.web.session.JsonSessionRepository;
 
-public class DBRequestStore implements IRequestStore {
+public class DBRequestStore extends JsonSessionRepository implements IRequestStore {
 
   private static final Logger logger = LoggerFactory
       .getLogger(DBRequestStore.class);
@@ -34,12 +35,44 @@ public class DBRequestStore implements IRequestStore {
     final Configuration cfg = new Configuration();
     cfg.addAnnotatedClass(Request.class);
     cfg.addAnnotatedClass(Response.class);
+    cfg.addAnnotatedClass(HttpSessionEntry.class);
     cfg.setProperties(WebConfiguration.getHibernateProps());
+    cfg.getProperties().putIfAbsent("hibernate.hbm2ddl.auto", "update");
 
     ServiceRegistry serviceRegistry = new StandardServiceRegistryBuilder().applySettings(
                 cfg.getProperties()).build();
 
     sessions = cfg.buildSessionFactory(serviceRegistry);
+  }
+
+  @Override
+  protected byte[] load(String id) {
+    return sessions.fromTransaction(session -> {
+      HttpSessionEntry entry = session.find(HttpSessionEntry.class, id);
+      return entry == null ? null : entry.getJson();
+    });
+  }
+
+  @Override
+  protected boolean store(String previousId, String id, byte[] json, long expires) {
+    return sessions.fromTransaction(session -> {
+      session.createMutationQuery("delete from HttpSessionEntry where expires <= :now")
+          .setParameter("now", System.currentTimeMillis()).executeUpdate();
+      if (previousId == null) {
+        session.persist(new HttpSessionEntry(id, expires, json));
+        return true;
+      }
+      return session.createMutationQuery("update HttpSessionEntry set id = :id, json = :json, expires = :expires"
+              + " where id = :previousId")
+          .setParameter("id", id).setParameter("json", json).setParameter("expires", expires)
+          .setParameter("previousId", previousId).executeUpdate() == 1;
+    });
+  }
+
+  @Override
+  public void deleteById(String id) {
+    sessions.inTransaction(session -> session.createMutationQuery("delete from HttpSessionEntry where id = :id")
+        .setParameter("id", id).executeUpdate());
   }
 
   private void cleanOldRequests() {

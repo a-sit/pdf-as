@@ -23,12 +23,19 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.web.store;
 
+import java.time.Duration;
+
+import org.springframework.session.MapSession;
+import org.springframework.session.SessionRepository;
+
 import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
 import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import kotlin.Pair;
 
-public interface IRequestStore {
+public interface IRequestStore extends SessionRepository<MapSession> {
+	void setDefaultMaxInactiveInterval(Duration interval);
+
 	public String createNewStoreEntry(PdfasSignRequest request, StatisticEvent event);
 	public Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(String id);
 	

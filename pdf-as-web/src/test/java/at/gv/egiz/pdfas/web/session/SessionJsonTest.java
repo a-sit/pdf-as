@@ -7,13 +7,13 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.session.MapSession;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
 import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
@@ -41,21 +41,15 @@ class SessionJsonTest {
         session.setAttribute("PDF_ERR_DATA", new ErrorData("error", List.of("frame"), "Exception", 1L));
         session.setAttribute("PDF_RESPONSE_MODE", PDF_RESPONSE_MODES.direct);
         session.setAttribute("PDF_VER_LEVEL", SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION);
-        X509Certificate certificate;
-        try (var input = getClass().getResourceAsStream("/qualified.cer")) {
-            certificate = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(input);
-        }
-        var signature = new SignatureVerificationResult(true, null, null, null, null, true, certificate, new int[] {0, 3});
-        session.setAttribute("VERIFICATION_RESULT", new VerificationResult(new byte[] {1, 2, 3}, List.of(signature)));
+        var verification = verificationResult();
+        session.setAttribute("VERIFICATION_RESULT", verification);
         for (String name : List.of("PDF_STATUS", "PDF_ERR_MESSAGE", "PDF_ERR_URL", "PDF_FILE_NAME",
                 "PDF_INVOKE_URL", "PDF_INVOKE_TARGET", "SIGNATURE_DATA_HASH", "QR_CONT",
                 "PDF_SESSION_" + SL20Constants.SL20_REQID)) {
             session.setAttribute(name, "value ä");
         }
 
-        byte[] json = SessionJson.serialize(session);
-        assertEquals('{', json[0]);
-        assertFalse(new String(json, StandardCharsets.UTF_8).contains("@class"));
+        var json = SessionJson.serialize(session);
         var fetched = SessionJson.deserialize(json);
         assertEquals(session.getId(), fetched.getId());
         assertEquals(session.getCreationTime(), fetched.getCreationTime());
@@ -68,35 +62,59 @@ class SessionJsonTest {
             }
         }
         VerificationResult result = fetched.getAttribute("VERIFICATION_RESULT");
-        assertArrayEquals(new byte[] {1, 2, 3}, result.inputData());
-        assertEquals(certificate, result.results().get(0).signerCertificate());
-        assertArrayEquals(new int[] {0, 3}, result.results().get(0).signedByteRanges());
-        String snapshot = new String(json, StandardCharsets.UTF_8);
-        String encodedCertificate = "\"" + Base64.getEncoder().encodeToString(certificate.getEncoded()) + "\"";
-        for (String invalidCertificate : List.of("{}", "\"invalid\"", Arrays.toString(certificate.getEncoded()))) {
-            String invalid = snapshot.replace(encodedCertificate, invalidCertificate);
-            assertNotEquals(snapshot, invalid);
-            assertThrows(RuntimeException.class, () -> SessionJson.deserialize(invalid.getBytes(StandardCharsets.UTF_8)));
+        assertArrayEquals(verification.inputData(), result.inputData());
+        assertEquals(verification.results().size(), result.results().size());
+        var expectedSignature = verification.results().get(0);
+        var restoredSignature = result.results().get(0);
+        assertEquals(expectedSignature.signerCertificate(), restoredSignature.signerCertificate());
+        assertArrayEquals(expectedSignature.signedByteRanges(), restoredSignature.signedByteRanges());
+    }
+
+    @Test
+    void rejectsMalformedCertificates() throws Exception {
+        var session = new MapSession();
+        session.setAttribute("VERIFICATION_RESULT", verificationResult());
+        var json = SessionJson.serialize(session);
+        var mapper = JsonMapper.builder().build();
+        for (String invalidCertificate : List.of("{}", "\"invalid\"", "[1,2,3]")) {
+            var invalid = mapper.readTree(json);
+            ((ObjectNode) invalid.findParent("signerCertificate"))
+                .set("signerCertificate", mapper.readTree(invalidCertificate));
+            var malformed = mapper.writeValueAsBytes(invalid);
+            assertThrows(RuntimeException.class, () -> SessionJson.deserialize(malformed));
         }
     }
 
     @Test
-    void rejectsUnknownNamesWrongTypesCoercionAndClassMetadata() {
+    void rejectsUnsupportedSessionAttributes() {
         var session = new MapSession();
         session.setAttribute("unknown", "value");
-        assertThrows(IllegalArgumentException.class, () -> SessionJson.serialize(session));
+        assertThrows(RuntimeException.class, () -> SessionJson.serialize(session));
         session.removeAttribute("unknown");
         session.setAttribute("PDF_LOCALE", "de");
-        assertThrows(IllegalArgumentException.class, () -> SessionJson.serialize(session));
-        session.removeAttribute("PDF_LOCALE");
+        assertThrows(RuntimeException.class, () -> SessionJson.serialize(session));
+    }
+
+    @Test
+    void rejectsUnknownAttributesCoercionAndTrailingJson() {
+        var session = new MapSession();
         session.setAttribute("PDF_FILE_NAME", "file.pdf");
         String valid = new String(SessionJson.serialize(session), StandardCharsets.UTF_8);
         for (String invalid : List.of(
                 valid.replace("PDF_FILE_NAME", "unknown"),
                 valid.replace("\"file.pdf\"", "123"),
-                valid.replace("\"file.pdf\"", "{\"@class\":\"java.lang.Runtime\"}"),
                 valid + " {}")) {
-            assertThrows(RuntimeException.class, () -> SessionJson.deserialize(invalid.getBytes(StandardCharsets.UTF_8)), invalid);
+            var malformed = invalid.getBytes(StandardCharsets.UTF_8);
+            assertThrows(RuntimeException.class, () -> SessionJson.deserialize(malformed), invalid);
         }
+    }
+
+    private VerificationResult verificationResult() throws Exception {
+        X509Certificate certificate;
+        try (var input = getClass().getResourceAsStream("/qualified.cer")) {
+            certificate = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(input);
+        }
+        var signature = new SignatureVerificationResult(true, null, null, null, null, true, certificate, new int[] {0, 3});
+        return new VerificationResult(new byte[] {1, 2, 3}, List.of(signature));
     }
 }

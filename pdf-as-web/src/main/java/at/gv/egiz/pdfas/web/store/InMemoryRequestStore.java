@@ -24,10 +24,10 @@
 package at.gv.egiz.pdfas.web.store;
 
 import java.util.Map;
-import java.util.HashMap;
 import java.util.UUID;
 
 import kotlin.Pair;
+import lombok.NonNull;
 import lombok.val;
 import org.apache.commons.collections4.map.PassiveExpiringMap;
 
@@ -38,53 +38,63 @@ import at.gv.egiz.pdfas.web.session.JsonSessionRepository;
 
 public class InMemoryRequestStore extends JsonSessionRepository implements IRequestStore {
   private record SessionEntry(byte[] json, long expires) { }
-  private final Map<String, SessionEntry> sessions = new HashMap<>();
+  private final Map<String, SessionEntry> sessions = new PassiveExpiringMap<>(
+      (id, entry) -> Math.max(0, entry.expires()));
 
   // expires after 10 minutes
   private static final long DEFAULT_EXPIRATION = 10 * 60 * 1000;
   
-  private Map<String, Pair<byte[], byte[]>> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
-  private Map<String, byte[]> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
+  private final Map<String, Pair<byte[], byte[]>> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
+  private final Map<String, byte[]> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
   
   @Override
-  protected synchronized byte[] load(String id) {
+  protected synchronized byte[] doLoadSession(@NonNull String id) {
     SessionEntry entry = sessions.get(id);
     return entry == null ? null : entry.json();
   }
 
   @Override
-  protected synchronized boolean store(String previousId, String id, byte[] json, long expires) {
-    long now = System.currentTimeMillis();
-    sessions.entrySet().removeIf(entry -> entry.getValue().expires() <= now);
-    if (previousId != null && sessions.remove(previousId) == null) return false;
-    sessions.put(id, new SessionEntry(json, expires));
-    return true;
+  protected synchronized boolean doCreateSession(@NonNull String id, byte @NonNull[] json, long expires) {
+    return sessions.putIfAbsent(id, new SessionEntry(json, expires)) == null;
   }
 
   @Override
-  public synchronized void deleteById(String id) {
+  protected synchronized void doUpdateSession(@NonNull String id, @NonNull String existingId,
+      byte @NonNull[] json, long expires) {
+    if (!sessions.containsKey(existingId)) throw new IllegalStateException("Unknown HTTP Session");
+    if (!id.equals(existingId) && sessions.containsKey(id)) {
+      throw new IllegalStateException("HTTP Session ID already exists");
+    }
+    sessions.remove(existingId);
+    sessions.put(id, new SessionEntry(json, expires));
+  }
+
+  @Override
+  protected synchronized void doCleanupSessions() {
+    // this will cause the map to reclaim unused entries
+    val intentionallyUnused = sessions.size();
+  }
+
+  @Override
+  protected synchronized void doDeleteSession(@NonNull String id) {
     sessions.remove(id);
   }
 
 	@Override
 	public String createNewStoreEntry(PdfasSignRequest request, StatisticEvent event) {
-		UUID id = UUID.randomUUID();
-		String sid = id.toString();
+		String sid = UUID.randomUUID().toString();
 		this.reqStore.put(sid, new Pair<>(RequestStoreJson.serialize(request), RequestStoreJson.serialize(event)));
 		return sid;
 	}
 
 	@Override
 	public Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(String id) {
-		if(reqStore.containsKey(id)) {
-			val storeEntry = reqStore.get(id);
-			val request = RequestStoreJson.deserialize(storeEntry.getFirst(), PdfasSignRequest.class);
-			val event = RequestStoreJson.deserialize(storeEntry.getSecond(), StatisticEvent.class);
-			reqStore.remove(id);
-			return new Pair<>(request, event);
-		}
-		
-		return null;
+		val storeEntry = reqStore.get(id);
+		if (storeEntry == null) return null;
+		val request = RequestStoreJson.deserialize(storeEntry.getFirst(), PdfasSignRequest.class);
+		val event = RequestStoreJson.deserialize(storeEntry.getSecond(), StatisticEvent.class);
+		reqStore.remove(id);
+		return new Pair<>(request, event);
 	}
 
   @Override
@@ -97,14 +107,11 @@ public class InMemoryRequestStore extends JsonSessionRepository implements IRequ
 
   @Override
   public PdfasSignResponse fetchStoreResponse(String id) {
-    if (respStore.containsKey(id)) {
-      PdfasSignResponse response = RequestStoreJson.deserialize(respStore.get(id), PdfasSignResponse.class);
-      respStore.remove(id);
-      return response;
-      
-    }
-    
-    return null;
+    byte[] json = respStore.get(id);
+    if (json == null) return null;
+    PdfasSignResponse response = RequestStoreJson.deserialize(json, PdfasSignResponse.class);
+    respStore.remove(id);
+    return response;
   }
 
 }

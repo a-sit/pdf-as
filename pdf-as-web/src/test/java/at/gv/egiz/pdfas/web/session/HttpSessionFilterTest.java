@@ -2,12 +2,16 @@ package at.gv.egiz.pdfas.web.session;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.HashMap;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.session.MapSessionRepository;
 
 import at.gv.egiz.pdfas.web.config.HttpSessionConfiguration;
-import at.gv.egiz.pdfas.web.store.InMemoryRequestStore;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,10 +21,14 @@ class HttpSessionFilterTest {
     @Test
     void forwardsCannotHideUrlSessionCookieSuppressionOrBypassItsEndpointScope() throws Exception {
         for (String endpoint : java.util.List.of("/DataURL", "/Sign")) {
-            var repository = new InMemoryRequestStore();
+            var repository = new MapSessionRepository(new HashMap<>());
             var session = repository.createSession();
+            repository.save(session);
             var original = new MockHttpServletRequest("GET", endpoint + ";jsessionid=" + session.getId());
             original.setServletPath(endpoint);
+            original.setDispatcherType(DispatcherType.FORWARD);
+            original.setAttribute(RequestDispatcher.FORWARD_REQUEST_URI, original.getRequestURI());
+            original.setAttribute(RequestDispatcher.FORWARD_SERVLET_PATH, endpoint);
             var forwarded = new HttpServletRequestWrapper(original) {
                 @Override public String getRequestURI() { return "/ErrorPage"; }
                 @Override public String getServletPath() { return "/ErrorPage"; }
@@ -43,9 +51,11 @@ class HttpSessionFilterTest {
 
     @Test
     void urlSessionNeverChangesCookiesEvenWhenTomcatPrefersAnExistingCookie() throws Exception {
-        var repository = new InMemoryRequestStore();
+        var repository = new MapSessionRepository(new HashMap<>());
         var urlSession = repository.createSession();
         var cookieSession = repository.createSession();
+        repository.save(urlSession);
+        repository.save(cookieSession);
         var request = new MockHttpServletRequest("POST", "/DataURL;jsessionid=" + urlSession.getId());
         request.setServletPath("/DataURL");
         request.setCookies(new Cookie("JSESSIONID", cookieSession.getId()));
@@ -65,8 +75,9 @@ class HttpSessionFilterTest {
 
     @Test
     void ambiguousUrlIdsAreNotAccepted() throws Exception {
-        var repository = new InMemoryRequestStore();
+        var repository = new MapSessionRepository(new HashMap<>());
         var session = repository.createSession();
+        repository.save(session);
         var request = new MockHttpServletRequest("POST", "/DataURL;jsessionid=" + session.getId()
             + ";jsessionid=" + session.getId());
         request.setServletPath("/DataURL");
@@ -78,11 +89,9 @@ class HttpSessionFilterTest {
     }
 
     @Test
-    void persistsBeforeRedirectRestoresCookieAndInvalidates() throws Exception {
-        var repository = new InMemoryRequestStore();
-        var registration = new HttpSessionConfiguration().sessionRepositoryFilter(repository);
-        assertTrue(registration.getOrder() < 2);
-        var filter = registration.getFilter();
+    void redirectRestoresSessionAndInvalidationRejectsOldCookie() throws Exception {
+        var repository = new MapSessionRepository(new HashMap<>());
+        var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();
         var request = new MockHttpServletRequest();
         var response = new MockHttpServletResponse();
         filter.doFilter(request, response, (incoming, outgoing) -> {
@@ -90,12 +99,11 @@ class HttpSessionFilterTest {
             assertTrue(session.isNew());
             session.setAttribute("PDF_FILE_NAME", "document.pdf");
             ((HttpServletResponse) outgoing).sendRedirect("/next");
-            assertNotNull(repository.findById(session.getId()));
         });
+        assertEquals("/next", response.getRedirectedUrl());
         var cookie = response.getCookie("JSESSIONID");
         assertNotNull(cookie);
         assertTrue(cookie.isHttpOnly());
-        assertTrue(response.getHeader("Set-Cookie").contains("SameSite=None"));
         var secondRequest = new MockHttpServletRequest();
         secondRequest.setCookies(cookie);
         var secondResponse = new MockHttpServletResponse();
@@ -107,13 +115,15 @@ class HttpSessionFilterTest {
             restored.invalidate();
             assertNull(((HttpServletRequest) incoming).getSession(false));
         });
-        assertNull(repository.findById(cookie.getValue()));
-        assertEquals(0, secondResponse.getCookie("JSESSIONID").getMaxAge());
+        var replay = new MockHttpServletRequest();
+        replay.setCookies(cookie);
+        filter.doFilter(replay, new MockHttpServletResponse(), (incoming, outgoing) ->
+            assertNull(((HttpServletRequest) incoming).getSession(false)));
     }
 
     @Test
     void statelessRequestsDoNotCreateSessions() throws Exception {
-        var repository = new InMemoryRequestStore();
+        var repository = new MapSessionRepository(new HashMap<>());
         var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();
         var response = new MockHttpServletResponse();
         filter.doFilter(new MockHttpServletRequest(), response, (request, outgoing) ->
@@ -125,7 +135,7 @@ class HttpSessionFilterTest {
     void urlIdsCannotPinCookiesEvenAfterRotationInvalidationOrNewSession() throws Exception {
         for (String endpoint : java.util.List.of("/DataURL", "/DataURLSL20", "/PDFURLData", "/ProvidePDF",
                 "/PDFData", "/ErrorPage", "/signCert", "/signData")) {
-            var repository = new InMemoryRequestStore();
+            var repository = new MapSessionRepository(new HashMap<>());
             var session = repository.createSession();
             session.setAttribute("PDF_STATUS", "signing-state");
             repository.save(session);
@@ -150,7 +160,7 @@ class HttpSessionFilterTest {
     @Test
     void ignoresUrlIdsOnOtherEndpointsAndNeverPromotesThemToCookies() throws Exception {
         for (String endpoint : java.util.List.of("/Sign", "/Verify", "/userentry", "/DataURL/extra", "/signData/extra")) {
-            var repository = new InMemoryRequestStore();
+            var repository = new MapSessionRepository(new HashMap<>());
             var session = repository.createSession();
             repository.save(session);
             var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();

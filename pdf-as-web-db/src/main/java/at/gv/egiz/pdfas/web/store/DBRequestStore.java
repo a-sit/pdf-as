@@ -5,16 +5,16 @@ import java.util.Calendar;
 import java.util.Date;
 
 import kotlin.Pair;
+import lombok.NonNull;
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.Configuration;
+import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.query.MutationQuery;
 import org.hibernate.service.ServiceRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
 import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
@@ -24,10 +24,8 @@ import at.gv.egiz.pdfas.web.store.db.Response;
 import at.gv.egiz.pdfas.web.store.db.HttpSessionEntry;
 import at.gv.egiz.pdfas.web.session.JsonSessionRepository;
 
+@Slf4j
 public class DBRequestStore extends JsonSessionRepository implements IRequestStore {
-
-  private static final Logger logger = LoggerFactory
-      .getLogger(DBRequestStore.class);
 
   private final SessionFactory sessions;
 
@@ -46,7 +44,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
   }
 
   @Override
-  protected byte[] load(String id) {
+  protected byte[] doLoadSession(@NonNull String id) {
     return sessions.fromTransaction(session -> {
       HttpSessionEntry entry = session.find(HttpSessionEntry.class, id);
       return entry == null ? null : entry.getJson();
@@ -54,23 +52,38 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
   }
 
   @Override
-  protected boolean store(String previousId, String id, byte[] json, long expires) {
-    return sessions.fromTransaction(session -> {
-      session.createMutationQuery("delete from HttpSessionEntry where expires <= :now")
-          .setParameter("now", System.currentTimeMillis()).executeUpdate();
-      if (previousId == null) {
-        session.persist(new HttpSessionEntry(id, expires, json));
-        return true;
-      }
-      return session.createMutationQuery("update HttpSessionEntry set id = :id, json = :json, expires = :expires"
-              + " where id = :previousId")
+  protected boolean doCreateSession(@NonNull String id, byte @NonNull[] json, long expires) {
+    try {
+      sessions.inTransaction(session -> session.persist(new HttpSessionEntry(id, expires, json)));
+      return true;
+    } catch (ConstraintViolationException exception) {
+      // Only ID collisions are retryable.
+      if (exception.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE)
+        return false;
+      throw exception;
+    }
+  }
+
+  @Override
+  protected void doUpdateSession(@NonNull String id, @NonNull String existingId, byte @NonNull[] json, long expires) {
+    sessions.inTransaction(session -> {
+      int updated = session.createMutationQuery("update HttpSessionEntry set id = :id, json = :json, expires = :expires"
+              + " where id = :previousId and expires > :now")
           .setParameter("id", id).setParameter("json", json).setParameter("expires", expires)
-          .setParameter("previousId", previousId).executeUpdate() == 1;
+          .setParameter("previousId", existingId).setParameter("now", System.currentTimeMillis()).executeUpdate();
+      if (updated == 0) throw new IllegalStateException("Unknown HTTP Session");
     });
   }
 
   @Override
-  public void deleteById(String id) {
+  protected void doCleanupSessions() {
+    sessions.inTransaction(session ->
+        session.createMutationQuery("delete from HttpSessionEntry where expires <= :now")
+          .setParameter("now", System.currentTimeMillis()).executeUpdate());
+  }
+
+  @Override
+  protected void doDeleteSession(@NonNull String id) {
     sessions.inTransaction(session -> session.createMutationQuery("delete from HttpSessionEntry where id = :id")
         .setParameter("id", id).executeUpdate());
   }
@@ -81,7 +94,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
     calendar.add(Calendar.SECOND, -1 * seconds);
     final Date date = calendar.getTime();
     final SimpleDateFormat dt = new SimpleDateFormat("yyyy-MM-dd hh:mm:ss");
-    logger.info("Clearing Entries before: " + dt.format(date));
+    log.info("Clearing Entries before: " + dt.format(date));
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
@@ -91,7 +104,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
           query.executeUpdate();
           tx.commit();
       } catch (final Throwable e) {
-          logger.error("Failed to save Request", e);
+          log.error("Failed to save Request", e);
           if (tx != null) tx.rollback();
       }
   }
@@ -102,7 +115,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
     calendar.add(Calendar.SECOND, -1 * seconds);
     final Date date = calendar.getTime();
     final SimpleDateFormat dt = new SimpleDateFormat("yyyy-MM-dd hh:mm:ss");
-    logger.info("Clearing Entries before: " + dt.format(date));
+    log.info("Clearing Entries before: " + dt.format(date));
       try (Session session = sessions.openSession()) {
           final MutationQuery query = session.createMutationQuery("delete from Request as req"
                   + " where req.created < :date");
@@ -134,7 +147,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
           tx.commit();
           return dbRequest.getId();
       } catch (final Throwable e) {
-          logger.error("Failed to save Request", e);
+          log.error("Failed to save Request", e);
           if (tx != null) tx.rollback();
           return null;
       }
@@ -148,7 +161,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
-          final Request dbRequest = session.get(Request.class, id);
+          final Request dbRequest = session.find(Request.class, id);
           if (dbRequest == null) {
               tx.commit();
               return null;
@@ -161,7 +174,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
           tx.commit();
           return new Pair<>(request, event);
       } catch (final Throwable e) {
-          logger.error("Failed to fetch Request", e);
+          log.error("Failed to fetch Request", e);
           if (tx != null) tx.rollback();
           return null;
       }
@@ -183,7 +196,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
           tx.commit();
           return dbRequest.getId();
       } catch (final Throwable e) {
-          logger.error("Failed to save Request", e);
+          log.error("Failed to save Request", e);
           if (tx != null) tx.rollback();
           return null;
       }
@@ -197,7 +210,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
-          final Response dbResponse = session.get(Response.class, id);
+          final Response dbResponse = session.find(Response.class, id);
           if (dbResponse == null) {
               tx.commit();
               return null;
@@ -210,7 +223,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
           tx.commit();
           return request;
       } catch (final Throwable e) {
-          logger.error("Failed to fetch Response", e);
+          log.error("Failed to fetch Response", e);
           if (tx != null) tx.rollback();
           return null;
       }

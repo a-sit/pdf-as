@@ -1,6 +1,5 @@
 package at.gv.egiz.pdfas.lib.impl.sign.pdfbox3;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -8,6 +7,7 @@ import java.util.List;
 import at.gv.egiz.pdfas.lib.impl.pdfbox3.PDFBoxPlaceholderExtractor;
 import lombok.SneakyThrows;
 import lombok.val;
+import org.apache.commons.io.IOUtils;
 import org.apache.pdfbox.Loader;
 import org.junit.Assert;
 import org.junit.Test;
@@ -19,85 +19,76 @@ import at.gv.egiz.pdfas.lib.impl.placeholder.SignaturePlaceholderData;
 @RunWith(JUnit4.class)
 public class SignatureFieldsAndPlaceHolderExtractorTest {
 
-  public String getPath(String resourceName) {
-    ClassLoader classLoader = this.getClass().getClassLoader();
-    File file = new File(classLoader.getResource(resourceName).getFile());
-    String absolutePath = file.getAbsolutePath();
-
-    System.out.println(absolutePath);
-    return absolutePath;
-  }
-
   @Test
   public void notSigned() {
-    SignaturePlaceholderData result = getNextSignaturePlaceHolder(getPath("new_qr_2-2.pdf"));
+    SignaturePlaceholderData result = getNextSignaturePlaceHolder("new_qr_2-2.pdf");
     Assert.assertEquals("Image5", result.getPlaceholderName());
   }
 
   @Test
   public void signedOnce() {
-    SignaturePlaceholderData result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed.pdf"));
+    SignaturePlaceholderData result = getNextSignaturePlaceHolder("new_qr_2_signed.pdf");
     Assert.assertEquals("Image8", result.getPlaceholderName());
   }
 
   @Test
   public void signedTwice() {
-    SignaturePlaceholderData result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed_signed.pdf"));
+    SignaturePlaceholderData result = getNextSignaturePlaceHolder("new_qr_2_signed_signed.pdf");
     Assert.assertEquals(null, result);
   }
 
   @Test
   public void signedThrice() {
-    SignaturePlaceholderData result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed_signed_signed.pdf"));
+    SignaturePlaceholderData result = getNextSignaturePlaceHolder("new_qr_2_signed_signed_signed.pdf");
     Assert.assertEquals(null, result);
   }
 
   @Test
   public void noPlaceHolder() {
-    SignaturePlaceholderData result = getNextSignaturePlaceHolder(getPath("manySignFields.pdf"));
+    SignaturePlaceholderData result = getNextSignaturePlaceHolder("manySignFields.pdf");
     Assert.assertEquals(null, result);
   }
 
   @Test
   public void firstQrCodeOnUnsignedDoc() {
-    SignaturePlaceholderData result = getNextSignaturePlaceHolder(getPath("new_qr_2-2.pdf"));
+    SignaturePlaceholderData result = getNextSignaturePlaceHolder("new_qr_2-2.pdf");
     Assert.assertEquals("Image5", result.getPlaceholderName());
 
   }
 
   @Test
   public void subsequentCalls() {
-    SignaturePlaceholderData result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed_signed_signed.pdf"));
+    SignaturePlaceholderData result = getNextSignaturePlaceHolder("new_qr_2_signed_signed_signed.pdf");
     Assert.assertEquals(null, result);
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2_signed.pdf");
     Assert.assertEquals("Image8", result.getPlaceholderName());
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2-2.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2-2.pdf");
     Assert.assertEquals("Image5", result.getPlaceholderName());
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2-2.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2-2.pdf");
     Assert.assertEquals("Image5", result.getPlaceholderName());
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2-2.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2-2.pdf");
     Assert.assertEquals("Image5", result.getPlaceholderName());
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2_signed.pdf");
     Assert.assertEquals("Image8", result.getPlaceholderName());
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed_signed_signed.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2_signed_signed_signed.pdf");
     Assert.assertEquals(null, result);
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2-2.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2-2.pdf");
     Assert.assertEquals("Image5", result.getPlaceholderName());
 
-    result = getNextSignaturePlaceHolder(getPath("new_qr_2_signed.pdf"));
+    result = getNextSignaturePlaceHolder("new_qr_2_signed.pdf");
     Assert.assertEquals("Image8", result.getPlaceholderName());
   }
 
   @Test
   public void notSignedAndNoFields() {
-    List<String> result = getPlaceHolders(getPath("new_qr_2-2.pdf"));
+    List<String> result = getPlaceHolders("new_qr_2-2.pdf");
 
     List<String> expectedResult = new ArrayList<>();
     Assert.assertEquals(expectedResult, result);
@@ -105,7 +96,7 @@ public class SignatureFieldsAndPlaceHolderExtractorTest {
 
   @Test
   public void notSignedFields() {
-    List<String> result = getPlaceHolders(getPath("manySignFields.pdf"));
+    List<String> result = getPlaceHolders("manySignFields.pdf");
 
     List<String> expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_4", "Signature_5", "Signature_6", "Signature_7");
@@ -114,7 +105,7 @@ public class SignatureFieldsAndPlaceHolderExtractorTest {
 
   @Test
   public void signedOncePosition4FieldTest() {
-    List<String> result = getPlaceHolders(getPath("manySignFields_signed4.pdf"));
+    List<String> result = getPlaceHolders("manySignFields_signed4.pdf");
 
     List<String> expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_5", "Signature_6", "Signature_7");
@@ -123,37 +114,37 @@ public class SignatureFieldsAndPlaceHolderExtractorTest {
 
   @Test
   public void multipleCallsFieldTest() {
-    List<String> result = getPlaceHolders(getPath("manySignFields_signed4.pdf"));
+    List<String> result = getPlaceHolders("manySignFields_signed4.pdf");
     List<String> expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_5", "Signature_6", "Signature_7");
     Assert.assertEquals(expectedResult, result);
 
-    result = getPlaceHolders(getPath("manySignFields_signed4.pdf"));
+    result = getPlaceHolders("manySignFields_signed4.pdf");
     expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_5", "Signature_6", "Signature_7");
     Assert.assertEquals(expectedResult, result);
 
-    result = getPlaceHolders(getPath("manySignFields.pdf"));
+    result = getPlaceHolders("manySignFields.pdf");
     expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_4", "Signature_5", "Signature_6", "Signature_7");
     Assert.assertEquals(expectedResult, result);
 
-    result = getPlaceHolders(getPath("manySignFields.pdf"));
+    result = getPlaceHolders("manySignFields.pdf");
     expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_4", "Signature_5", "Signature_6", "Signature_7");
     Assert.assertEquals(expectedResult, result);
 
-    result = getPlaceHolders(getPath("manySignFields_signed4.pdf"));
+    result = getPlaceHolders("manySignFields_signed4.pdf");
     expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_5", "Signature_6", "Signature_7");
     Assert.assertEquals(expectedResult, result);
 
-    result = getPlaceHolders(getPath("manySignFields_signed4.pdf"));
+    result = getPlaceHolders("manySignFields_signed4.pdf");
     expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_5", "Signature_6", "Signature_7");
     Assert.assertEquals(expectedResult, result);
 
-    result = getPlaceHolders(getPath("manySignFields.pdf"));
+    result = getPlaceHolders("manySignFields.pdf");
     expectedResult = Arrays.asList("Signature_0", "Signature_1", "Signature_2", "Signature_3",
         "Signature_4", "Signature_5", "Signature_6", "Signature_7");
     Assert.assertEquals(expectedResult, result);
@@ -161,15 +152,17 @@ public class SignatureFieldsAndPlaceHolderExtractorTest {
   }
 
   @SneakyThrows
-  private static List<String> getPlaceHolders(String filePath) {
-    try (val doc = Loader.loadPDF(new File(filePath))) {
+  private static List<String> getPlaceHolders(String resourceName) {
+    try (val doc = Loader.loadPDF(IOUtils.toByteArray(
+        SignatureFieldsAndPlaceHolderExtractorTest.class.getResource("/" + resourceName)))) {
       return PDFBoxPlaceholderExtractor.findEmptySignatureFields(doc);
     }
   }
 
   @SneakyThrows
-  public static SignaturePlaceholderData getNextSignaturePlaceHolder(String filePath) {
-    try (val doc = Loader.loadPDF(new File(filePath))) {
+  public static SignaturePlaceholderData getNextSignaturePlaceHolder(String resourceName) {
+    try (val doc = Loader.loadPDF(IOUtils.toByteArray(
+        SignatureFieldsAndPlaceHolderExtractorTest.class.getResource("/" + resourceName)))) {
       return PDFBoxPlaceholderExtractor.getNextUnusedSignaturePlaceholder(doc);
     }
   }

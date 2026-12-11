@@ -51,7 +51,6 @@ import lombok.Getter;
 import lombok.NonNull;
 import lombok.val;
 import org.apache.commons.codec.binary.Base64;
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
@@ -1032,44 +1031,44 @@ public class PdfAsHelper {
   }
 
   private static @NonNull String getTemplateSL() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_sl.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_sl.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getErrorRedirectTemplateSL() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_error_redirect.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_error_redirect.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getProvideTemplate() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_provide.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_provide.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getErrorTemplate() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_error.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_error.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getGenericTemplate() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_generic_param.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_generic_param.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getInvokeRedirectTemplateSL() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_invoke_redirect.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_invoke_redirect.html"),
                 StandardCharsets.UTF_8);
     }
 
   public static @NonNull String getInvokeRedirectTemplateMoreFiles() throws IOException {
-    return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_invoke_redirect_more_files.html")),
+    return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_invoke_redirect_more_files.html"),
                 StandardCharsets.UTF_8);
   }
     

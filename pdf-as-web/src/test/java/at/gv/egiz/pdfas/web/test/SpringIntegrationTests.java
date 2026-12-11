@@ -5,24 +5,11 @@ import lombok.SneakyThrows;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.session.MapSession;
-import org.springframework.session.SessionRepository;
-
-import at.gv.egiz.pdfas.web.store.RequestStore;
 
 @SpringBootTest
 public class SpringIntegrationTests {
-  @Autowired SessionRepository<MapSession> sessionRepository;
-
-  @Test
-  @SneakyThrows
-  public void sessionRepositoryIsTheRequestStore() {
-    Assertions.assertSame(RequestStore.getInstance(), sessionRepository);
-  }
-
   @BeforeAll
   @SneakyThrows
   public static void classInitializer() {

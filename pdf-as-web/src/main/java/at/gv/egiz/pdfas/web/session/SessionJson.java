@@ -41,6 +41,7 @@ public final class SessionJson {
             DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .build();
 
+    // maps each permitted session key to its java type; used for type-safe decoding
     private static final Map<String, Class<?>> TYPES = Map.ofEntries(
         Map.entry("PDF_PROCESSING_REQUEST", PdfasSignRequest.class),
         Map.entry("PDF_SIGNING_RESULT", PdfasSignResponse.class),

@@ -26,17 +26,11 @@ package at.gv.egiz.pdfas.web.store;
 import java.util.Map;
 import java.util.UUID;
 
-import kotlin.Pair;
 import lombok.NonNull;
 import lombok.val;
 import org.apache.commons.collections4.map.PassiveExpiringMap;
 
-import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
-import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
-import at.gv.egiz.pdfas.web.stats.StatisticEvent;
-import at.gv.egiz.pdfas.web.session.JsonSessionRepository;
-
-public class InMemoryRequestStore extends JsonSessionRepository implements IRequestStore {
+public class InMemoryRequestStore extends IRequestStore {
   private record SessionEntry(byte[] json, long expires) { }
   private final Map<String, SessionEntry> sessions = new PassiveExpiringMap<>(
       (id, entry) -> Math.max(0, entry.expires()));
@@ -44,7 +38,7 @@ public class InMemoryRequestStore extends JsonSessionRepository implements IRequ
   // expires after 10 minutes
   private static final long DEFAULT_EXPIRATION = 10 * 60 * 1000;
   
-  private final Map<String, Pair<byte[], byte[]>> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
+  private final Map<String, byte[]> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
   private final Map<String, byte[]> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
   
   @Override
@@ -80,38 +74,40 @@ public class InMemoryRequestStore extends JsonSessionRepository implements IRequ
     sessions.remove(id);
   }
 
-	@Override
-	public String createNewStoreEntry(PdfasSignRequest request, StatisticEvent event) {
-		String sid = UUID.randomUUID().toString();
-		this.reqStore.put(sid, new Pair<>(RequestStoreJson.serialize(request), RequestStoreJson.serialize(event)));
-		return sid;
-	}
-
-	@Override
-	public Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(String id) {
-		val storeEntry = reqStore.get(id);
-		if (storeEntry == null) return null;
-		val request = RequestStoreJson.deserialize(storeEntry.getFirst(), PdfasSignRequest.class);
-		val event = RequestStoreJson.deserialize(storeEntry.getSecond(), StatisticEvent.class);
-		reqStore.remove(id);
-		return new Pair<>(request, event);
-	}
+  @Override
+  protected synchronized String doCreateRequest(byte[] json) {
+      while (true) {
+        String sid = UUID.randomUUID().toString();
+        if (!this.reqStore.containsKey(sid)) {
+          this.reqStore.put(sid, json);
+          return sid;
+        }
+      }
+    }
 
   @Override
-  public String createNewResponseEntry(PdfasSignResponse response) {
-    String sid = UUID.randomUUID().toString();
-    this.respStore.put(sid, RequestStoreJson.serialize(response));
-    return sid;
-    
+  protected synchronized byte[] doFetchRequest(String id) {
+    // workaround for https://issues.apache.org/jira/browse/COLLECTIONS-907
+    val ignored = reqStore.containsKey(id);
+    return reqStore.remove(id); 
   }
 
   @Override
-  public PdfasSignResponse fetchStoreResponse(String id) {
-    byte[] json = respStore.get(id);
-    if (json == null) return null;
-    PdfasSignResponse response = RequestStoreJson.deserialize(json, PdfasSignResponse.class);
-    respStore.remove(id);
-    return response;
+  protected synchronized String doCreateResponse(byte[] response) {
+    while (true) {
+      String sid = UUID.randomUUID().toString();
+      if (!this.respStore.containsKey(sid)) {
+        this.respStore.put(sid, response);
+        return sid;
+      }
+    }
+  }
+
+  @Override
+  protected synchronized byte[] doFetchResponse(String id) {
+    // workaround for https://issues.apache.org/jira/browse/COLLECTIONS-907
+    val ignored = respStore.containsKey(id);
+    return respStore.remove(id);
   }
 
 }

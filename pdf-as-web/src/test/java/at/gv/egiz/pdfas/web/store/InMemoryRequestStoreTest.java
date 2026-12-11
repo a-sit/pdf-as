@@ -2,7 +2,6 @@ package at.gv.egiz.pdfas.web.store;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import at.gv.egiz.pdfas.web.session.RequestStoreContractTest;
 import lombok.NonNull;
 import org.junit.jupiter.api.Test;
 

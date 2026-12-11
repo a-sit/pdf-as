@@ -1,7 +1,6 @@
 package at.gv.egiz.pdfas.web.store;
 
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
-import at.gv.egiz.pdfas.web.session.RequestStoreContractTest;
 import lombok.SneakyThrows;
 import lombok.val;
 import org.junit.jupiter.api.Assertions;

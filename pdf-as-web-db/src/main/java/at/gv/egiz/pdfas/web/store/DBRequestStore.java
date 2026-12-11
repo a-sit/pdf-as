@@ -4,7 +4,6 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 
-import kotlin.Pair;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Session;
@@ -15,17 +14,13 @@ import org.hibernate.cfg.Configuration;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.query.MutationQuery;
 import org.hibernate.service.ServiceRegistry;
-import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
-import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
-import at.gv.egiz.pdfas.web.stats.StatisticEvent;
 import at.gv.egiz.pdfas.web.store.db.Request;
 import at.gv.egiz.pdfas.web.store.db.Response;
 import at.gv.egiz.pdfas.web.store.db.HttpSessionEntry;
-import at.gv.egiz.pdfas.web.session.JsonSessionRepository;
 
 @Slf4j
-public class DBRequestStore extends JsonSessionRepository implements IRequestStore {
+public class DBRequestStore extends IRequestStore {
 
   private final SessionFactory sessions;
 
@@ -131,16 +126,14 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
   }
 
   @Override
-  public String createNewStoreEntry(PdfasSignRequest request,
-      StatisticEvent event) {
+  protected String doCreateRequest(byte[] json) {
     // Clean Old Requests
     this.cleanOldRequests();
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
           final Request dbRequest = new Request();
-          dbRequest.setSignRequest(request);
-          dbRequest.setStatisticEvent(event);
+          dbRequest.setJson(json);
           dbRequest.setCreated(Calendar.getInstance().getTime());
           session.persist(dbRequest);
 
@@ -154,7 +147,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
   }
 
   @Override
-  public Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(String id) {
+  protected byte[] doFetchRequest(String id) {
     // Clean Old Requests
     this.cleanOldRequests();
 
@@ -167,12 +160,11 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
               return null;
           }
 
-          final PdfasSignRequest request = dbRequest.getSignRequest();
-          final StatisticEvent event = dbRequest.getStatisticEvent();
+          final byte[] request = dbRequest.getJson();
           session.remove(dbRequest);
 
           tx.commit();
-          return new Pair<>(request, event);
+          return request;
       } catch (final Throwable e) {
           log.error("Failed to fetch Request", e);
           if (tx != null) tx.rollback();
@@ -182,7 +174,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
   }
 
   @Override
-  public String createNewResponseEntry(PdfasSignResponse response) {
+  protected String doCreateResponse(byte[] response) {
     // Clean Old Requests
     this.cleanOldRequests();
       Transaction tx = null;
@@ -203,7 +195,7 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
   }
 
   @Override
-  public PdfasSignResponse fetchStoreResponse(String id) {
+  protected byte[] doFetchResponse(String id) {
     // Clean Old Requests
     this.cleanOldRequests();
 
@@ -216,12 +208,12 @@ public class DBRequestStore extends JsonSessionRepository implements IRequestSto
               return null;
           }
 
-          final PdfasSignResponse request = dbResponse.getSignedResponse();
+          final byte[] response = dbResponse.getSignedResponse();
 
           session.remove(dbResponse);
 
           tx.commit();
-          return request;
+          return response;
       } catch (final Throwable e) {
           log.error("Failed to fetch Response", e);
           if (tx != null) tx.rollback();

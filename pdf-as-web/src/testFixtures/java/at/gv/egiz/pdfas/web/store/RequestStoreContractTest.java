@@ -1,7 +1,8 @@
-package at.gv.egiz.pdfas.web.session;
+package at.gv.egiz.pdfas.web.store;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -20,7 +21,7 @@ import at.gv.egiz.pdfas.api.ws.PDFASSignParameters.Connector;
 import at.gv.egiz.pdfas.api.ws.PDFASVerificationResponse;
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 import at.gv.egiz.pdfas.web.stats.StatisticEvent;
-import at.gv.egiz.pdfas.web.store.IRequestStore;
+import at.gv.egiz.pdfas.web.session.SessionJson;
 
 /** Request-store and JSON session-repository contracts required of every backend. */
 public abstract class RequestStoreContractTest {
@@ -36,12 +37,11 @@ public abstract class RequestStoreContractTest {
 
     @Test
     void sessionIdCollisionsNeverOverwriteSessions() {
-        var repository = (JsonSessionRepository) store;
         var first = store.createSession();
         first.setAttribute("PDF_FILE_NAME", "original.pdf");
         store.save(first);
         first.setAttribute("PDF_FILE_NAME", "replacement.pdf");
-        assertFalse(repository.doCreateSession(first.getId(), SessionJson.serialize(first), Long.MAX_VALUE));
+        assertFalse(store.doCreateSession(first.getId(), SessionJson.serialize(first), Long.MAX_VALUE));
 
         var second = store.createSession();
         second.setAttribute("PDF_FILE_NAME", "other.pdf");
@@ -49,7 +49,7 @@ public abstract class RequestStoreContractTest {
         var firstId = first.getId();
         first.setId(second.getId());
         try {
-            repository.doUpdateSession(first.getId(), firstId, SessionJson.serialize(first), Long.MAX_VALUE);
+            store.doUpdateSession(first.getId(), firstId, SessionJson.serialize(first), Long.MAX_VALUE);
         } catch (RuntimeException ignored) {
             // A conflicting update may be rejected or ignored.
         }

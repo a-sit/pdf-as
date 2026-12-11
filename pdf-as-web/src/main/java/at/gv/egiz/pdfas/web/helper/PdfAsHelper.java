@@ -1241,18 +1241,18 @@ public class PdfAsHelper {
         HttpSession session = request.getSession();
         String dataURL = null;
         if (publicURL != null) {
-          dataURL = publicURL + Servlet + ";jsessionid=" + session.getId();
+          dataURL = publicURL + Servlet + ";pdfas_id=" + session.getId();
         } else {
           if ((request.getScheme().equals("http") && request.getServerPort() == 80)
               || (request.getScheme().equals("https") && request
                   .getServerPort() == 443)) {
             dataURL = request.getScheme() + "://" + request.getServerName()
-                + request.getContextPath() + Servlet + ";jsessionid="
+                + request.getContextPath() + Servlet + ";pdfas_id="
                 + session.getId();
           } else {
             dataURL = request.getScheme() + "://" + request.getServerName()
                 + ":" + request.getServerPort()
-                + request.getContextPath() + Servlet + ";jsessionid="
+                + request.getContextPath() + Servlet + ";pdfas_id="
                 + session.getId();
           }
         }

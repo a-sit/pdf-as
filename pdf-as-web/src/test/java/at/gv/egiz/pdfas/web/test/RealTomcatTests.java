@@ -35,9 +35,9 @@ public class RealTomcatTests {
     var unrelated = store.createSession();
     store.save(unrelated);
     try {
-      var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/signData;jsessionid="
+      var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/signData;pdfas_id="
           + session.getId() + "?SIGID=0"))
-          .header("Cookie", "JSESSIONID=" + unrelated.getId()).build();
+          .header("Cookie", "PDF_AS_SESSION=" + unrelated.getId()).build();
       var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofByteArray());
       assertEquals(200, response.statusCode());
       assertArrayEquals(new byte[] {1, 2, 3}, response.body());

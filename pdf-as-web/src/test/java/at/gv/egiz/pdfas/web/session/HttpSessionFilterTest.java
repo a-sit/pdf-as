@@ -24,7 +24,7 @@ class HttpSessionFilterTest {
             var repository = new MapSessionRepository(new HashMap<>());
             var session = repository.createSession();
             repository.save(session);
-            var original = new MockHttpServletRequest("GET", endpoint + ";jsessionid=" + session.getId());
+            var original = new MockHttpServletRequest("GET", endpoint + ";pdfas_id=" + session.getId());
             original.setServletPath(endpoint);
             original.setDispatcherType(DispatcherType.FORWARD);
             original.setAttribute(RequestDispatcher.FORWARD_REQUEST_URI, original.getRequestURI());
@@ -56,9 +56,9 @@ class HttpSessionFilterTest {
         var cookieSession = repository.createSession();
         repository.save(urlSession);
         repository.save(cookieSession);
-        var request = new MockHttpServletRequest("POST", "/DataURL;jsessionid=" + urlSession.getId());
+        var request = new MockHttpServletRequest("POST", "/DataURL;pdfas_id=" + urlSession.getId());
         request.setServletPath("/DataURL");
-        request.setCookies(new Cookie("JSESSIONID", cookieSession.getId()));
+        request.setCookies(new Cookie("PDF_AS_SESSION", cookieSession.getId()));
         request.setRequestedSessionIdFromCookie(true);
         request.setRequestedSessionId(cookieSession.getId());
         var response = new MockHttpServletResponse();
@@ -78,8 +78,8 @@ class HttpSessionFilterTest {
         var repository = new MapSessionRepository(new HashMap<>());
         var session = repository.createSession();
         repository.save(session);
-        var request = new MockHttpServletRequest("POST", "/DataURL;jsessionid=" + session.getId()
-            + ";jsessionid=" + session.getId());
+        var request = new MockHttpServletRequest("POST", "/DataURL;pdfas_id=" + session.getId()
+            + ";pdfas_id=" + session.getId());
         request.setServletPath("/DataURL");
         var response = new MockHttpServletResponse();
         var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();
@@ -101,7 +101,7 @@ class HttpSessionFilterTest {
             ((HttpServletResponse) outgoing).sendRedirect("/next");
         });
         assertEquals("/next", response.getRedirectedUrl());
-        var cookie = response.getCookie("JSESSIONID");
+        var cookie = response.getCookie("PDF_AS_SESSION");
         assertNotNull(cookie);
         assertTrue(cookie.isHttpOnly());
         var secondRequest = new MockHttpServletRequest();
@@ -128,7 +128,7 @@ class HttpSessionFilterTest {
         var response = new MockHttpServletResponse();
         filter.doFilter(new MockHttpServletRequest(), response, (request, outgoing) ->
             assertNull(((HttpServletRequest) request).getSession(false)));
-        assertNull(response.getCookie("JSESSIONID"));
+        assertNull(response.getCookie("PDF_AS_SESSION"));
     }
 
     @Test
@@ -140,7 +140,7 @@ class HttpSessionFilterTest {
             session.setAttribute("PDF_STATUS", "signing-state");
             repository.save(session);
             var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();
-            var request = new MockHttpServletRequest("GET", endpoint + ";jsessionid=" + session.getId());
+            var request = new MockHttpServletRequest("GET", endpoint + ";pdfas_id=" + session.getId());
             request.setServletPath(endpoint);
             request.setRequestedSessionIdFromURL(true);
             request.setRequestedSessionId(session.getId());
@@ -164,7 +164,7 @@ class HttpSessionFilterTest {
             var session = repository.createSession();
             repository.save(session);
             var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();
-            var request = new MockHttpServletRequest("GET", endpoint + ";jsessionid=" + session.getId());
+            var request = new MockHttpServletRequest("GET", endpoint + ";pdfas_id=" + session.getId());
             request.setServletPath(endpoint);
             request.setRequestedSessionIdFromURL(true);
             request.setRequestedSessionId(session.getId());

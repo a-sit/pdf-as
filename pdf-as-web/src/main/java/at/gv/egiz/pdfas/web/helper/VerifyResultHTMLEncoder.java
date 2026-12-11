@@ -66,13 +66,13 @@ public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 					sb.append("<td>-</td>");
 				}
 				if(result.qualifiedCertificate()) {
-					sb.append("<td><a href=\"signCert;jsessionid=" + request.getSession().getId() + 
+					sb.append("<td><a href=\"signCert;pdfas_id=" + request.getSession().getId() +
 						"?SIGID=" + i + "\">here</a> (QC)</td>");
 				} else {
-					sb.append("<td><a href=\"signCert;jsessionid=" + request.getSession().getId() + 
+					sb.append("<td><a href=\"signCert;pdfas_id=" + request.getSession().getId() +
 						"?SIGID=" + i + "\">here</a></td>");
 				}
-				sb.append("<td><a href=\"signData;jsessionid=" + request.getSession().getId() + 
+				sb.append("<td><a href=\"signData;pdfas_id=" + request.getSession().getId() +
 						"?SIGID=" + i + "\">here</a></td>");
 				
 			} else {

@@ -56,9 +56,9 @@ public class VerifyResultJSONEncoder implements VerifyResultEncoder {
 							+ "\"");
 				}
 				sb.append(", ");
-				sb.append("\"certificate\":\"signCert;jsessionid=" + request.getSession().getId() + 
+				sb.append("\"certificate\":\"signCert;pdfas_id=" + request.getSession().getId() +
 						"?SIGID=" + i + "\", ");
-				sb.append("\"signedData\":\"signData;jsessionid=" + request.getSession().getId() + 
+				sb.append("\"signedData\":\"signData;pdfas_id=" + request.getSession().getId() +
 						"?SIGID=" + i + "\"");
 			} else {
 				sb.append("\"processed\":\"" + result.verificationDone()

@@ -56,7 +56,6 @@ public abstract class IRequestStore implements SessionRepository<MapSession> {
         return doCreateRequest(REQUEST_JSON.writeValueAsBytes(new RequestEntry(request, event)));
     }
 
-    /** Consumes the entry before decoding; malformed entries are not retained. */
     public final Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(@NonNull String id) {
         maybeCleanupExpired();
         byte[] json = doFetchRequest(id);
@@ -70,7 +69,6 @@ public abstract class IRequestStore implements SessionRepository<MapSession> {
         return doCreateResponse(REQUEST_JSON.writeValueAsBytes(response));
     }
 
-    /** Consumes the entry before decoding; malformed entries are not retained. */
     public final PdfasSignResponse fetchStoreResponse(@NonNull String id) {
         maybeCleanupExpired();
         byte[] response = doFetchResponse(id);

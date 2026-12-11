@@ -1,12 +1,17 @@
 package at.gv.egiz.pdfas.web.test;
 
 import lombok.SneakyThrows;
+import lombok.NonNull;
 import lombok.val;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import at.gv.egiz.pdfas.web.store.IRequestStore;
+import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
+import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -20,6 +25,29 @@ import static org.junit.Assert.*;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class RealTomcatTests {
   @LocalServerPort int port;
+  @Autowired @NonNull IRequestStore store;
+
+  @Test
+  public void urlDownloadUsesItsOwnSessionDespiteAnUnrelatedBrowserCookie() throws Exception {
+    var session = store.createSession();
+    var result = new SignatureVerificationResult(true, null, null, null, null, false, null, null);
+    session.setAttribute("VERIFICATION_RESULT", new VerificationResult(new byte[] {1, 2, 3}, List.of(result)));
+    store.save(session);
+    var unrelated = store.createSession();
+    store.save(unrelated);
+    try {
+      var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/signData;pdfas_id="
+          + session.getId() + "?SIGID=0"))
+          .header("Cookie", "PDF_AS_SESSION=" + unrelated.getId()).build();
+      var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofByteArray());
+      assertEquals(200, response.statusCode());
+      assertArrayEquals(new byte[] {1, 2, 3}, response.body());
+      assertTrue(response.headers().allValues("Set-Cookie").isEmpty());
+    } finally {
+      store.deleteById(session.getId());
+      store.deleteById(unrelated.getId());
+    }
+  }
 
   @BeforeAll
   @SneakyThrows

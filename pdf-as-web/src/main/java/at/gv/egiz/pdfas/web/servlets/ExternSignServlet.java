@@ -85,7 +85,6 @@ public class ExternSignServlet extends HttpServlet {
 
      */
     public ExternSignServlet(final PdfAsWebSpringConfiguration config) {
-        WebConfiguration.configure(config.getPdfAsWebConfPath());
         PdfAsHelper.init();
         
         try {

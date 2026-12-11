@@ -2,47 +2,34 @@ package at.gv.egiz.pdfas.web.store;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import at.gv.egiz.pdfas.api.processing.DocumentToSign;
-import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
-import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
-import at.gv.egiz.pdfas.api.processing.SignedDocument;
-import at.gv.egiz.pdfas.common.exceptions.ErrorData;
-import at.gv.egiz.pdfas.web.stats.StatisticEvent;
-import java.util.List;
+import lombok.NonNull;
 import org.junit.jupiter.api.Test;
 
-class InMemoryRequestStoreTest {
-    @Test
-    void signRequestRoundTrip() {
-        IRequestStore store = new InMemoryRequestStore();
-        var request = new PdfasSignRequest();
-        request.setRequestID("request");
-        var document = new DocumentToSign();
-        document.setInputData(new byte[] {0, 1, 2});
-        document.setFileName("Dokument ü.pdf");
-        request.addDocumentToSign(document);
-        var event = new StatisticEvent();
-        event.setStart(123);
-        event.setLogged(true);
-        event.setError(new ErrorData("Fehler ü", List.of("frame"), "PDFASError", 4711L));
-
-        var id = store.createNewStoreEntry(request, event);
-        var restored = store.fetchStoreEntry(id);
-        assertNotNull(restored);
-        assertEquals(request, restored.getFirst());
-        assertEquals(event, restored.getSecond());
-        assertNull(store.fetchStoreEntry(id));
+class InMemoryRequestStoreTest extends RequestStoreContractTest {
+    @Override
+    protected @NonNull InMemoryRequestStore createStore() {
+        return new InMemoryRequestStore();
     }
 
     @Test
-    void signResponseRoundTrip() {
-        IRequestStore store = new InMemoryRequestStore();
-        var document = SignedDocument.builder().outputData(new byte[] {0, 1, 2})
-            .fileName("signed.pdf").signingTimestamp(123L).build();
-        var response = PdfasSignResponse.builder().requestId("request").signedPdf(document).build();
+    void creationRetriesWithAnotherIdAfterADuplicate() {
+        var repository = new InMemoryRequestStore() {
+            String rejectedId;
 
-        var id = store.createNewResponseEntry(response);
-        assertEquals(response, store.fetchStoreResponse(id));
-        assertNull(store.fetchStoreResponse(id));
+            @Override
+            protected boolean doCreateSession(@NonNull String id, byte @NonNull[] json, long expires) {
+                if (rejectedId == null) {
+                    rejectedId = id;
+                    return false;
+                }
+                return super.doCreateSession(id, json, expires);
+            }
+        };
+        var session = repository.createSession();
+        assertNotEquals(repository.rejectedId, session.getId());
+        session.setAttribute("PDF_FILE_NAME", "created.pdf");
+        repository.save(session);
+        assertEquals("created.pdf", repository.findById(session.getId()).getAttribute("PDF_FILE_NAME"));
     }
+
 }

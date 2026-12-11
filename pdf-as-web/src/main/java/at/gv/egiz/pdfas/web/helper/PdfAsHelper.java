@@ -51,7 +51,6 @@ import lombok.Getter;
 import lombok.NonNull;
 import lombok.val;
 import org.apache.commons.codec.binary.Base64;
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
@@ -1032,44 +1031,44 @@ public class PdfAsHelper {
   }
 
   private static @NonNull String getTemplateSL() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_sl.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_sl.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getErrorRedirectTemplateSL() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_error_redirect.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_error_redirect.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getProvideTemplate() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_provide.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_provide.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getErrorTemplate() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_error.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_error.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getGenericTemplate() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_generic_param.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_generic_param.html"),
                 StandardCharsets.UTF_8);
     }
 
     public static @NonNull String getInvokeRedirectTemplateSL() throws IOException {
-        return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_invoke_redirect.html")),
+        return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_invoke_redirect.html"),
                 StandardCharsets.UTF_8);
     }
 
   public static @NonNull String getInvokeRedirectTemplateMoreFiles() throws IOException {
-    return FileUtils.readFileToString(
-            FileUtils.toFile(PdfAsHelper.class.getResource("/template_invoke_redirect_more_files.html")),
+    return IOUtils.toString(
+            PdfAsHelper.class.getResource("/template_invoke_redirect_more_files.html"),
                 StandardCharsets.UTF_8);
   }
     
@@ -1231,29 +1230,29 @@ public class PdfAsHelper {
                 
     }
     
-    private static @NonNull String generateURL(HttpServletRequest request,
-            HttpServletResponse response, String Servlet) {
+    private static @NonNull String generateURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response, @NonNull String Servlet) {
         return generateURL(request, response, Servlet, WebConfiguration.getPublicURL());
         
     }
 
-     private static @NonNull String generateURL(HttpServletRequest request,
-          HttpServletResponse response, String Servlet, String publicURL) {
+     private static @NonNull String generateURL(@NonNull HttpServletRequest request,
+          @NonNull HttpServletResponse response, @NonNull String Servlet, String publicURL) {
         HttpSession session = request.getSession();
         String dataURL = null;
         if (publicURL != null) {
-          dataURL = publicURL + Servlet + ";jsessionid=" + session.getId();
+          dataURL = publicURL + Servlet + ";pdfas_id=" + session.getId();
         } else {
           if ((request.getScheme().equals("http") && request.getServerPort() == 80)
               || (request.getScheme().equals("https") && request
                   .getServerPort() == 443)) {
             dataURL = request.getScheme() + "://" + request.getServerName()
-                + request.getContextPath() + Servlet + ";jsessionid="
+                + request.getContextPath() + Servlet + ";pdfas_id="
                 + session.getId();
           } else {
             dataURL = request.getScheme() + "://" + request.getServerName()
                 + ":" + request.getServerPort()
-                + request.getContextPath() + Servlet + ";jsessionid="
+                + request.getContextPath() + Servlet + ";pdfas_id="
                 + session.getId();
           }
         }
@@ -1261,37 +1260,37 @@ public class PdfAsHelper {
         return dataURL;
       }
 
-    public static @NonNull String generateDataURLSL20(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateDataURLSL20(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_SL20_DATAURL_PAGE,
         WebConfiguration.getPublicDataURL() != null 
             ? WebConfiguration.getPublicDataURL() : WebConfiguration.getPublicURL());
     }
     
-    public static @NonNull String generateDataURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateDataURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_DATAURL_PAGE,
             WebConfiguration.getPublicDataURL() != null 
                 ? WebConfiguration.getPublicDataURL() : WebConfiguration.getPublicURL());
     }
 
-    public static @NonNull String generateProvideURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateProvideURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_PROVIDE_PAGE);
     }
 
-    public static @NonNull String generateErrorURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateErrorURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_ERROR_PAGE);
     }
 
-    public static @NonNull String generatePdfURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generatePdfURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_PDFDATA_PAGE);
     }
 
-    public static @NonNull String generateNSPdfURL(HttpServletRequest request,
-                                        HttpServletResponse response) {
+    public static @NonNull String generateNSPdfURL(@NonNull HttpServletRequest request,
+                                        @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_PDFDATAURL_PAGE);
     }
 

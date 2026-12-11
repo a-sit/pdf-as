@@ -33,6 +33,7 @@ import at.gv.egiz.pdfas.lib.api.sign.IPlainSigner;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
+import lombok.NonNull;
 import org.apache.commons.io.IOUtils;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -45,7 +46,6 @@ import org.junit.Test;
 
 import jakarta.activation.DataSource;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -60,9 +60,8 @@ public class SignatureBlockParameterTest {
   public static final String KS_PASS = "123456";
   public static final String KS_KEY_PASS = "123456";
 
-  public String getPath(String resourceName) {
-    ClassLoader classLoader = this.getClass().getClassLoader();
-    File file = new File(classLoader.getResource(resourceName).getFile());
+  public @NonNull String getPath(@NonNull String resourceName) {
+    File file = new File("src/test/resources", resourceName);
     String absolutePath = file.getAbsolutePath();
 
     System.out.println(absolutePath);
@@ -75,7 +74,7 @@ public class SignatureBlockParameterTest {
     PdfAs pdfas = PdfAsFactory.createPdfAs(new File(getPath("pdfas-config")));
     Configuration config = pdfas.getConfiguration();
 
-    byte[] input = IOUtils.toByteArray(new FileInputStream(getPath("simple_rotated_0.pdf")));
+    byte[] input = IOUtils.toByteArray(getClass().getResource("/simple_rotated_0.pdf"));
 
     IPlainSigner signer = new PAdESSignerKeystore(getPath("test.p12"), KS_ALIAS, KS_PASS, KS_KEY_PASS, KS_TYPE);
 
@@ -107,7 +106,7 @@ public class SignatureBlockParameterTest {
     PdfAs pdfas = PdfAsFactory.createPdfAs(new File(getPath("pdfas-config")));
     Configuration config = pdfas.getConfiguration();
 
-    byte[] input = IOUtils.toByteArray(new FileInputStream(getPath("simple_rotated_0.pdf")));
+    byte[] input = IOUtils.toByteArray(getClass().getResource("/simple_rotated_0.pdf"));
 
     IPlainSigner signer = new PAdESSignerKeystore(getPath("test.p12"), KS_ALIAS, KS_PASS, KS_KEY_PASS, KS_TYPE);
 
@@ -204,7 +203,7 @@ public class SignatureBlockParameterTest {
     Configuration config = pdfas.getConfiguration();
 
 
-    byte[] input = IOUtils.toByteArray(new FileInputStream(getPath("simple_rotated_0.pdf")));
+    byte[] input = IOUtils.toByteArray(getClass().getResource("/simple_rotated_0.pdf"));
 
     IPlainSigner signer = new PAdESSignerKeystore(getPath("test.p12"), KS_ALIAS, KS_PASS, KS_KEY_PASS, KS_TYPE);
 
@@ -240,7 +239,7 @@ public class SignatureBlockParameterTest {
     Configuration config = pdfas.getConfiguration();
 
 
-    byte[] input = IOUtils.toByteArray(new FileInputStream(getPath("simple_rotated_0.pdf")));
+    byte[] input = IOUtils.toByteArray(getClass().getResource("/simple_rotated_0.pdf"));
 
     IPlainSigner signer = new PAdESSignerKeystore(getPath("test.p12"), KS_ALIAS, KS_PASS, KS_KEY_PASS, KS_TYPE);
 

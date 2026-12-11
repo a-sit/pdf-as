@@ -37,6 +37,7 @@ allprojects {
 	apply plugin: 'jacoco'
 
     tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
         options.compilerArgs += ['-Xlint:deprecation']
     }
 
@@ -216,8 +217,6 @@ subprojects {
 		targetCompatibility = JavaVersion.VERSION_17
 		withSourcesJar()
 	}
-	compileJava.options.encoding = "UTF-8"
-	compileTestJava.options.encoding = "UTF-8"
 	
 	jar { manifest.attributes provider: 'EGIZ', 'Specification-Version': getCheckedOutGitCommitHash(), 'Implementation-Version': project.version  }
 

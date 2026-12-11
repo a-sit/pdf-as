@@ -23,23 +23,20 @@
  ******************************************************************************/
 package at.gv.egiz.pdfas.web.store;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.exception.PdfAsStoreException;
+import lombok.NonNull;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class RequestStore {
 	private static IRequestStore instance = null;
 
-	private static final Logger logger = LoggerFactory
-			.getLogger(RequestStore.class);
-
-	public synchronized static IRequestStore getInstance() throws PdfAsStoreException {
+  public synchronized static @NonNull IRequestStore getInstance() throws PdfAsStoreException {
 		if (instance == null) {
 			try {
 				String storeClass = WebConfiguration.getStoreClass();
-				logger.info("Using Request Store: " + storeClass);
+				log.info("Using Request Store: " + storeClass);
 
 				Class<?> clazz = Class.forName(storeClass);
 				Object store = clazz.getDeclaredConstructor().newInstance();
@@ -49,7 +46,7 @@ public class RequestStore {
 					throw new PdfAsStoreException("Failed to instantiate Request Store from " + storeClass);
 				}
 			} catch (Throwable e) {
-				logger.error("Failed to instantiate Request Store", e);
+				log.error("Failed to instantiate Request Store", e);
 				throw new PdfAsStoreException("Failed to instantiate Request Store", e);
 			}
 		}

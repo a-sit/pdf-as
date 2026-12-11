@@ -1,8 +1,7 @@
 package at.gv.egiz.pdfas.web.db.status;
 
 import lombok.NonNull;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
 
 import at.gv.egiz.pdfas.web.store.DBRequestStore;
 import at.gv.egiz.status.Test;
@@ -10,12 +9,12 @@ import at.gv.egiz.status.TestResult;
 import at.gv.egiz.status.TestStatus;
 import at.gv.egiz.status.impl.BaseTestResult;
 
-public class DBTest implements Test {
+public class DatabaseHealthCheck implements Test {
 
-	private DBRequestStore requestStore;
+	private final @NonNull DBRequestStore requestStore;
 	
-	public DBTest() {
-		requestStore = new DBRequestStore();
+	public DatabaseHealthCheck(@NonNull DBRequestStore requestStore) {
+		this.requestStore = requestStore;
 	}
 	
 	@Override
@@ -30,17 +29,12 @@ public class DBTest implements Test {
 
 	@Override
 	public @NonNull TestResult runTest() {
-		BaseTestResult result = new BaseTestResult();
 		try {
-			this.requestStore.cleanOldRequestException();
-			result.setStatus(TestStatus.OK);
+			this.requestStore.checkHealth();
+			return new BaseTestResult(TestStatus.OK);
 		} catch(Throwable e) {
-			result.setStatus(TestStatus.FAILED);
-			List<String> details = new ArrayList<String>();
-			details.add(e.getMessage());
-			result.setDetails(details);
+			return new BaseTestResult(TestStatus.FAILED, Collections.singletonList(e.getMessage()));
 		}
-		return result;
 	}
 
 }

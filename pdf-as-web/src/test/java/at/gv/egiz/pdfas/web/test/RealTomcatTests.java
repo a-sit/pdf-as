@@ -1,6 +1,7 @@
 package at.gv.egiz.pdfas.web.test;
 
 import lombok.SneakyThrows;
+import lombok.NonNull;
 import lombok.val;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeAll;
@@ -24,7 +25,7 @@ import static org.junit.Assert.*;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class RealTomcatTests {
   @LocalServerPort int port;
-  @Autowired IRequestStore store;
+  @Autowired @NonNull IRequestStore store;
 
   @Test
   public void urlDownloadUsesItsOwnSessionDespiteAnUnrelatedBrowserCookie() throws Exception {

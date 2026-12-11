@@ -1,9 +1,5 @@
 package at.gv.egiz.pdfas.web.store;
 
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
-
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Session;
@@ -12,7 +8,6 @@ import org.hibernate.Transaction;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.Configuration;
 import org.hibernate.exception.ConstraintViolationException;
-import org.hibernate.query.MutationQuery;
 import org.hibernate.service.ServiceRegistry;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.store.db.Request;
@@ -22,7 +17,7 @@ import at.gv.egiz.pdfas.web.store.db.HttpSessionEntry;
 @Slf4j
 public class DBRequestStore extends IRequestStore {
 
-  private final SessionFactory sessions;
+  private final @NonNull SessionFactory sessions;
 
   public DBRequestStore() {
     final Configuration cfg = new Configuration();
@@ -70,11 +65,26 @@ public class DBRequestStore extends IRequestStore {
     });
   }
 
+  public void checkHealth() {
+    try (Session session = sessions.openSession()) {
+      session.createSelectionQuery("select id from Request", String.class).setMaxResults(1).getResultList();
+      session.createSelectionQuery("select id from Response", String.class).setMaxResults(1).getResultList();
+      session.createSelectionQuery("select id from HttpSessionEntry", String.class).setMaxResults(1).getResultList();
+    }
+  }
+
   @Override
-  protected void doCleanupSessions() {
-    sessions.inTransaction(session ->
-        session.createMutationQuery("delete from HttpSessionEntry where expires <= :now")
-          .setParameter("now", System.currentTimeMillis()).executeUpdate());
+  protected void doExpiredCleanup() {
+    long now = System.currentTimeMillis();
+    log.info("Clearing expired entries");
+    sessions.inTransaction(session -> {
+      session.createMutationQuery("delete from HttpSessionEntry where expires <= :now")
+          .setParameter("now", now).executeUpdate();
+      session.createMutationQuery("delete from Request where expires <= :now")
+          .setParameter("now", now).executeUpdate();
+      session.createMutationQuery("delete from Response where expires <= :now")
+          .setParameter("now", now).executeUpdate();
+    });
   }
 
   @Override
@@ -83,58 +93,14 @@ public class DBRequestStore extends IRequestStore {
         .setParameter("id", id).executeUpdate());
   }
 
-  private void cleanOldRequests() {
-    final int seconds = WebConfiguration.getDBTimeout();
-    final Calendar calendar = Calendar.getInstance();
-    calendar.add(Calendar.SECOND, -1 * seconds);
-    final Date date = calendar.getTime();
-    final SimpleDateFormat dt = new SimpleDateFormat("yyyy-MM-dd hh:mm:ss");
-    log.info("Clearing Entries before: " + dt.format(date));
-      Transaction tx = null;
-      try (Session session = sessions.openSession()) {
-          tx = session.beginTransaction();
-          final MutationQuery query = session.createMutationQuery("delete from Request as req"
-                  + " where req.created < :date");
-          query.setParameter("date", calendar.getTime());
-          query.executeUpdate();
-          tx.commit();
-      } catch (final Throwable e) {
-          log.error("Failed to save Request", e);
-          if (tx != null) tx.rollback();
-      }
-  }
-
-  public void cleanOldRequestException() {
-    final int seconds = WebConfiguration.getDBTimeout();
-    final Calendar calendar = Calendar.getInstance();
-    calendar.add(Calendar.SECOND, -1 * seconds);
-    final Date date = calendar.getTime();
-    final SimpleDateFormat dt = new SimpleDateFormat("yyyy-MM-dd hh:mm:ss");
-    log.info("Clearing Entries before: " + dt.format(date));
-      try (Session session = sessions.openSession()) {
-          final MutationQuery query = session.createMutationQuery("delete from Request as req"
-                  + " where req.created < :date");
-          query.setParameter("date", calendar.getTime());
-          query.executeUpdate();
-
-          final MutationQuery queryResponse = session.createMutationQuery("delete from Response as req"
-                  + " where req.created < :date");
-          queryResponse.setParameter("date", calendar.getTime());
-          queryResponse.executeUpdate();
-
-      }
-  }
-
   @Override
-  protected String doCreateRequest(byte[] json) {
-    // Clean Old Requests
-    this.cleanOldRequests();
+  protected String doCreateRequest(byte @NonNull[] json) {
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
           final Request dbRequest = new Request();
           dbRequest.setJson(json);
-          dbRequest.setCreated(Calendar.getInstance().getTime());
+          dbRequest.setExpires(System.currentTimeMillis() + WebConfiguration.getDBTimeout() * 1000L);
           session.persist(dbRequest);
 
           tx.commit();
@@ -147,15 +113,12 @@ public class DBRequestStore extends IRequestStore {
   }
 
   @Override
-  protected byte[] doFetchRequest(String id) {
-    // Clean Old Requests
-    this.cleanOldRequests();
-
+  protected byte[] doFetchRequest(@NonNull String id) {
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
           final Request dbRequest = session.find(Request.class, id);
-          if (dbRequest == null) {
+          if (dbRequest == null || dbRequest.getExpires() <= System.currentTimeMillis()) {
               tx.commit();
               return null;
           }
@@ -174,15 +137,13 @@ public class DBRequestStore extends IRequestStore {
   }
 
   @Override
-  protected String doCreateResponse(byte[] response) {
-    // Clean Old Requests
-    this.cleanOldRequests();
+  protected String doCreateResponse(byte @NonNull[] response) {
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
           final Response dbRequest = new Response();
           dbRequest.setSignedResponse(response);
-          dbRequest.setCreated(Calendar.getInstance().getTime());
+          dbRequest.setExpires(System.currentTimeMillis() + WebConfiguration.getDBTimeout() * 1000L);
           session.persist(dbRequest);
 
           tx.commit();
@@ -195,15 +156,12 @@ public class DBRequestStore extends IRequestStore {
   }
 
   @Override
-  protected byte[] doFetchResponse(String id) {
-    // Clean Old Requests
-    this.cleanOldRequests();
-
+  protected byte[] doFetchResponse(@NonNull String id) {
       Transaction tx = null;
       try (Session session = sessions.openSession()) {
           tx = session.beginTransaction();
           final Response dbResponse = session.find(Response.class, id);
-          if (dbResponse == null) {
+          if (dbResponse == null || dbResponse.getExpires() <= System.currentTimeMillis()) {
               tx.commit();
               return null;
           }

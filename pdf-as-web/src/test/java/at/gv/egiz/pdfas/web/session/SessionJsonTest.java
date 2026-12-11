@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
+import lombok.NonNull;
 import org.springframework.session.MapSession;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -109,7 +110,7 @@ class SessionJsonTest {
         }
     }
 
-    private VerificationResult verificationResult() throws Exception {
+    private @NonNull VerificationResult verificationResult() throws Exception {
         X509Certificate certificate;
         try (var input = getClass().getResourceAsStream("/qualified.cer")) {
             certificate = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(input);

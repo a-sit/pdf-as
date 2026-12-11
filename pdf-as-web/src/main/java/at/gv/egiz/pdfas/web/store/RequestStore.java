@@ -25,13 +25,14 @@ package at.gv.egiz.pdfas.web.store;
 
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.exception.PdfAsStoreException;
+import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class RequestStore {
 	private static IRequestStore instance = null;
 
-  public synchronized static IRequestStore getInstance() throws PdfAsStoreException {
+  public synchronized static @NonNull IRequestStore getInstance() throws PdfAsStoreException {
 		if (instance == null) {
 			try {
 				String storeClass = WebConfiguration.getStoreClass();

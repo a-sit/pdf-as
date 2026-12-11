@@ -29,13 +29,14 @@ public class HttpSessionConfiguration {
 
     // allows url-specified pdfas_id to take precedence on whitelisted endpoints
     // however, if it is present, there are no writes to the actual session cookie
+    // TODO: cleanly separate out pdfas_id (one time?) state tokens vs http sessions
     static class URLSessionAwareSerializer extends DefaultCookieSerializer {
-        private static final Set<String> URL_SESSION_ENDPOINTS = Set.of(
+        private static final @NonNull Set<String> URL_SESSION_ENDPOINTS = Set.of(
             "/DataURL", "/DataURLSL20", "/PDFURLData", "/ProvidePDF", "/PDFData", "/ErrorPage", "/signCert", "/signData");
-        private static final Pattern URL_SESSION_ID = Pattern.compile(";pdfas_id=([^;/]*)");
+        private static final @NonNull Pattern URL_SESSION_ID = Pattern.compile(";pdfas_id=([^;/]*)");
 
         /** A rejected URL ID is empty, rather than null, so it still suppresses cookie writes. */
-        private static String urlSessionId(HttpServletRequest request) {
+        private static String urlSessionId(@NonNull HttpServletRequest request) {
             // Read the original URI and endpoint, since forwards can rewrite both.
             while (request instanceof HttpServletRequestWrapper wrapper) {
                 request = (HttpServletRequest) wrapper.getRequest();
@@ -69,7 +70,7 @@ public class HttpSessionConfiguration {
 
 
     @Bean
-    public TomcatContextCustomizer disableNativeSessions() {
+    public @NonNull TomcatContextCustomizer disableNativeSessions() {
         return context -> {
             var manager = new StandardManager();
             manager.setMaxActiveSessions(0);
@@ -79,8 +80,8 @@ public class HttpSessionConfiguration {
     }
 
     @Bean
-    public IRequestStore sessionRepository(PdfAsWebSpringConfiguration configuration,
-            ServerProperties server)
+    public @NonNull IRequestStore sessionRepository(@NonNull PdfAsWebSpringConfiguration configuration,
+            @NonNull ServerProperties server)
             throws PdfAsStoreException {
         var repository = RequestStore.getInstance();
         repository.setDefaultMaxInactiveInterval(server.getServlet().getSession().getTimeout());
@@ -88,8 +89,8 @@ public class HttpSessionConfiguration {
     }
 
     @Bean
-    public FilterRegistrationBean<SessionRepositoryFilter<MapSession>> sessionRepositoryFilter(
-            SessionRepository<MapSession> repository) {
+    public @NonNull FilterRegistrationBean<SessionRepositoryFilter<MapSession>> sessionRepositoryFilter(
+            @NonNull SessionRepository<MapSession> repository) {
 
         var resolver = new CookieHttpSessionIdResolver();
         resolver.setCookieSerializer(new URLSessionAwareSerializer());

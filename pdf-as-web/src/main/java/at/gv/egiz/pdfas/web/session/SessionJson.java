@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.session.MapSession;
+import lombok.NonNull;
 
 import at.gv.egiz.pdfas.api.processing.PdfasSignRequest;
 import at.gv.egiz.pdfas.api.processing.PdfasSignResponse;
@@ -29,7 +30,7 @@ import tools.jackson.databind.type.LogicalType;
 
 /** Attribute names define their types; stored JSON can never select a Java class. */
 public final class SessionJson {
-    private static final JsonMapper MAPPER = JsonMapper.builder()
+    private static final @NonNull JsonMapper MAPPER = JsonMapper.builder()
         .addModule(new X509CertificateModule())
         .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
         .withCoercionConfig(LogicalType.Textual, coercion -> coercion
@@ -42,7 +43,7 @@ public final class SessionJson {
         .build();
 
     // maps each permitted session key to its java type; used for type-safe decoding
-    private static final Map<String, Class<?>> TYPES = Map.ofEntries(
+    private static final @NonNull Map<String, Class<?>> TYPES = Map.ofEntries(
         Map.entry("PDF_PROCESSING_REQUEST", PdfasSignRequest.class),
         Map.entry("PDF_SIGNING_RESULT", PdfasSignResponse.class),
         Map.entry("PDF_STATISTICS", StatisticEvent.class),
@@ -64,10 +65,10 @@ public final class SessionJson {
 
     private SessionJson() { }
 
-    private record Snapshot(String id, Instant creationTime, Instant lastAccessedTime,
-                            Duration maxInactiveInterval, Map<String, JsonNode> attributes) { }
+    private record Snapshot(@NonNull String id, @NonNull Instant creationTime, @NonNull Instant lastAccessedTime,
+                            @NonNull Duration maxInactiveInterval, @NonNull Map<String, JsonNode> attributes) { }
 
-    public static byte[] serialize(MapSession session) {
+    public static byte @NonNull[] serialize(@NonNull MapSession session) {
         Map<String, JsonNode> attributes = new LinkedHashMap<>();
         for (String name : session.getAttributeNames()) {
             Object value = session.getAttribute(name);
@@ -80,7 +81,7 @@ public final class SessionJson {
             session.getLastAccessedTime(), session.getMaxInactiveInterval(), attributes));
     }
 
-    public static MapSession deserialize(byte[] json) {
+    public static @NonNull MapSession deserialize(byte @NonNull[] json) {
         Snapshot snapshot = MAPPER.readValue(json, Snapshot.class);
         MapSession session = new MapSession(snapshot.id());
         session.setCreationTime(snapshot.creationTime());
@@ -91,7 +92,7 @@ public final class SessionJson {
         return session;
     }
 
-    private static Class<?> type(String name) {
+    private static @NonNull Class<?> type(@NonNull String name) {
         Class<?> type = TYPES.get(name);
         if (type == null) {
             throw new IllegalArgumentException("Unknown session attribute: " + name);

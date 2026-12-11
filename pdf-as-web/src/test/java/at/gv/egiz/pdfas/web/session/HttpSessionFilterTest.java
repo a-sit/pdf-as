@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.HashMap;
 
 import org.junit.jupiter.api.Test;
+import lombok.NonNull;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.session.MapSessionRepository;
@@ -29,8 +30,8 @@ class HttpSessionFilterTest {
             original.setAttribute(RequestDispatcher.FORWARD_REQUEST_URI, original.getRequestURI());
             original.setAttribute(RequestDispatcher.FORWARD_SERVLET_PATH, endpoint);
             var forwarded = new HttpServletRequestWrapper(original) {
-                @Override public String getRequestURI() { return "/ErrorPage"; }
-                @Override public String getServletPath() { return "/ErrorPage"; }
+                @Override public @NonNull String getRequestURI() { return "/ErrorPage"; }
+                @Override public @NonNull String getServletPath() { return "/ErrorPage"; }
             };
             var response = new MockHttpServletResponse();
             var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();

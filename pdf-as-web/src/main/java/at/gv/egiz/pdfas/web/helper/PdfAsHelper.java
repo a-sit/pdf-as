@@ -1230,14 +1230,14 @@ public class PdfAsHelper {
                 
     }
     
-    private static @NonNull String generateURL(HttpServletRequest request,
-            HttpServletResponse response, String Servlet) {
+    private static @NonNull String generateURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response, @NonNull String Servlet) {
         return generateURL(request, response, Servlet, WebConfiguration.getPublicURL());
         
     }
 
-     private static @NonNull String generateURL(HttpServletRequest request,
-          HttpServletResponse response, String Servlet, String publicURL) {
+     private static @NonNull String generateURL(@NonNull HttpServletRequest request,
+          @NonNull HttpServletResponse response, @NonNull String Servlet, String publicURL) {
         HttpSession session = request.getSession();
         String dataURL = null;
         if (publicURL != null) {
@@ -1260,37 +1260,37 @@ public class PdfAsHelper {
         return dataURL;
       }
 
-    public static @NonNull String generateDataURLSL20(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateDataURLSL20(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_SL20_DATAURL_PAGE,
         WebConfiguration.getPublicDataURL() != null 
             ? WebConfiguration.getPublicDataURL() : WebConfiguration.getPublicURL());
     }
     
-    public static @NonNull String generateDataURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateDataURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_DATAURL_PAGE,
             WebConfiguration.getPublicDataURL() != null 
                 ? WebConfiguration.getPublicDataURL() : WebConfiguration.getPublicURL());
     }
 
-    public static @NonNull String generateProvideURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateProvideURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_PROVIDE_PAGE);
     }
 
-    public static @NonNull String generateErrorURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generateErrorURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_ERROR_PAGE);
     }
 
-    public static @NonNull String generatePdfURL(HttpServletRequest request,
-            HttpServletResponse response) {
+    public static @NonNull String generatePdfURL(@NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_PDFDATA_PAGE);
     }
 
-    public static @NonNull String generateNSPdfURL(HttpServletRequest request,
-                                        HttpServletResponse response) {
+    public static @NonNull String generateNSPdfURL(@NonNull HttpServletRequest request,
+                                        @NonNull HttpServletResponse response) {
         return generateURL(request, response, PDF_PDFDATAURL_PAGE);
     }
 

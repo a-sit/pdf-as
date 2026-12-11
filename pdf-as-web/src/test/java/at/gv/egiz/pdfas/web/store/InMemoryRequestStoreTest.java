@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class InMemoryRequestStoreTest extends RequestStoreContractTest {
     @Override
-    protected InMemoryRequestStore createStore() {
+    protected @NonNull InMemoryRequestStore createStore() {
         return new InMemoryRequestStore();
     }
 

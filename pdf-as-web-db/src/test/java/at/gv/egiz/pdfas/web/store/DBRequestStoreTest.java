@@ -2,6 +2,7 @@ package at.gv.egiz.pdfas.web.store;
 
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import lombok.SneakyThrows;
+import lombok.NonNull;
 import lombok.val;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -13,7 +14,7 @@ import java.util.Objects;
 
 public class DBRequestStoreTest extends RequestStoreContractTest {
   @Override
-  protected DBRequestStore createStore() {
+  protected @NonNull DBRequestStore createStore() {
     return database;
   }
 

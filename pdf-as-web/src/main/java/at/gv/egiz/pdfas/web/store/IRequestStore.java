@@ -41,50 +41,54 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Shared JSON format and expiry semantics for all storage backends. */
 public abstract class IRequestStore implements SessionRepository<MapSession> {
-    private record RequestEntry(PdfasSignRequest request, StatisticEvent event) { }
+    private record RequestEntry(@NonNull PdfasSignRequest request, @NonNull StatisticEvent event) { }
 
     /** JSON snapshots with explicit target types and no polymorphic class metadata. */
-    private static final JsonMapper REQUEST_JSON = JsonMapper.builder()
+    private static final @NonNull JsonMapper REQUEST_JSON = JsonMapper.builder()
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .build();
 
-    @Setter private Duration defaultMaxInactiveInterval = MapSession.DEFAULT_MAX_INACTIVE_INTERVAL;
-    private final AtomicLong nextSessionCleanup = new AtomicLong();
+    @Setter private @NonNull Duration defaultMaxInactiveInterval = MapSession.DEFAULT_MAX_INACTIVE_INTERVAL;
+    private final @NonNull AtomicLong nextExpiredCleanup = new AtomicLong();
 
-    public final String createNewStoreEntry(PdfasSignRequest request, StatisticEvent event) {
+    public final String createNewStoreEntry(@NonNull PdfasSignRequest request, @NonNull StatisticEvent event) {
+        maybeCleanupExpired();
         return doCreateRequest(REQUEST_JSON.writeValueAsBytes(new RequestEntry(request, event)));
     }
 
     /** Consumes the entry before decoding; malformed entries are not retained. */
-    public final Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(String id) {
+    public final Pair<PdfasSignRequest, StatisticEvent> fetchStoreEntry(@NonNull String id) {
+        maybeCleanupExpired();
         byte[] json = doFetchRequest(id);
         if (json == null) return null;
         var entry = REQUEST_JSON.readValue(json, RequestEntry.class);
         return new Pair<>(entry.request(), entry.event());
     }
 
-    public final String createNewResponseEntry(PdfasSignResponse response) {
+    public final String createNewResponseEntry(@NonNull PdfasSignResponse response) {
+        maybeCleanupExpired();
         return doCreateResponse(REQUEST_JSON.writeValueAsBytes(response));
     }
 
     /** Consumes the entry before decoding; malformed entries are not retained. */
-    public final PdfasSignResponse fetchStoreResponse(String id) {
+    public final PdfasSignResponse fetchStoreResponse(@NonNull String id) {
+        maybeCleanupExpired();
         byte[] response = doFetchResponse(id);
         return response == null ? null : REQUEST_JSON.readValue(response, PdfasSignResponse.class);
     }
 
-    protected abstract String doCreateRequest(byte[] json);
-    protected abstract String doCreateResponse(byte[] response);
+    protected abstract String doCreateRequest(byte @NonNull[] json);
+    protected abstract String doCreateResponse(byte @NonNull[] response);
 
     /** Removes and returns the raw request/event JSON, or {@code null} if absent. */
-    protected abstract byte[] doFetchRequest(String id);
+    protected abstract byte[] doFetchRequest(@NonNull String id);
 
     /** Removes and returns the raw response JSON, or {@code null} if absent. */
-    protected abstract byte[] doFetchResponse(String id);
+    protected abstract byte[] doFetchResponse(@NonNull String id);
 
     @Override
     public final @NonNull MapSession createSession() {
-        maybeCleanupSessions();
+        maybeCleanupExpired();
         while (true) {
             MapSession session = new MapSession();
             session.setMaxInactiveInterval(defaultMaxInactiveInterval);
@@ -107,7 +111,7 @@ public abstract class IRequestStore implements SessionRepository<MapSession> {
 
     @Override
     public final MapSession findById(@NonNull String id) {
-        maybeCleanupSessions();
+        maybeCleanupExpired();
         byte[] json = doLoadSession(id);
         if (json == null) {
             return null;
@@ -132,7 +136,7 @@ public abstract class IRequestStore implements SessionRepository<MapSession> {
     }
 
     private void updateSession(@NonNull MapSession session, @NonNull String existingId) {
-        maybeCleanupSessions();
+        maybeCleanupExpired();
         doUpdateSession(session.getId(), existingId, SessionJson.serialize(session), getExpiry(session));
     }
 
@@ -142,11 +146,11 @@ public abstract class IRequestStore implements SessionRepository<MapSession> {
             : session.getLastAccessedTime().plus(interval).toEpochMilli();
     }
 
-    private void maybeCleanupSessions() {
-        long next = nextSessionCleanup.get();
+    private void maybeCleanupExpired() {
+        long next = nextExpiredCleanup.get();
         long now = System.currentTimeMillis();
-        if (now >= next && nextSessionCleanup.compareAndSet(next, now + 60_000)) {
-            doCleanupSessions();
+        if (now >= next && nextExpiredCleanup.compareAndSet(next, now + 60_000)) {
+            doExpiredCleanup();
         }
     }
 
@@ -175,7 +179,8 @@ public abstract class IRequestStore implements SessionRepository<MapSession> {
     protected abstract void doDeleteSession(@NonNull String id);
 
     /**
-     * Deletes expired sessions, freeing memory.
+     * Deletes expired sessions, requests and responses.
+     * Normal store operations invoke this at most once per minute per instance.
      */
-    protected abstract void doCleanupSessions();
+    protected abstract void doExpiredCleanup();
 }

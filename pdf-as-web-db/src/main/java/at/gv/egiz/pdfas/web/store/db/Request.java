@@ -1,9 +1,8 @@
 package at.gv.egiz.pdfas.web.store.db;
 
-import java.util.Date;
-
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.NonNull;
 import lombok.Setter;
 import org.hibernate.annotations.UuidGenerator;
 
@@ -18,10 +17,10 @@ public class Request {
 	@UuidGenerator(style = UuidGenerator.Style.RANDOM)
 	@Column(name = "id", unique = true)
 	private String id;
-	@Column(name = "created", nullable = false)
-	private Date created;
+	@Column(name = "expires", nullable = false)
+	private long expires;
 	@Lob
 	@Column(name = "json", nullable = false)
-	private byte[] json;
+	private byte @NonNull[] json;
 
 }

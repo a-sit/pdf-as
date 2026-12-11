@@ -1,7 +1,5 @@
 package at.gv.egiz.pdfas.web.store.db;
 
-import java.util.Date;
-
 import jakarta.persistence.Access;
 import jakarta.persistence.AccessType;
 import jakarta.persistence.Column;
@@ -10,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import lombok.Getter;
+import lombok.NonNull;
 import lombok.Setter;
 import org.hibernate.annotations.UuidGenerator;
 
@@ -24,11 +23,11 @@ public class Response {
 	@UuidGenerator(style = UuidGenerator.Style.RANDOM)
 	@Column(name = "id", unique = true)
 	private String id;
-	@Column(name = "created", nullable = false)
-	private Date created;
+	@Column(name = "expires", nullable = false)
+	private long expires;
 	@Lob
 	@Column(name = "signedResponse", nullable = false)
-	private byte[] signedResponse;
+	private byte @NonNull[] signedResponse;
 
 
 }

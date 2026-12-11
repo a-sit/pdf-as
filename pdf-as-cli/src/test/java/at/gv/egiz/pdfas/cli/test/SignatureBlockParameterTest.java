@@ -33,6 +33,7 @@ import at.gv.egiz.pdfas.lib.api.sign.IPlainSigner;
 import at.gv.egiz.pdfas.lib.api.sign.SignParameter;
 import at.gv.egiz.pdfas.lib.api.sign.SignResult;
 import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
+import lombok.NonNull;
 import org.apache.commons.io.IOUtils;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -59,7 +60,7 @@ public class SignatureBlockParameterTest {
   public static final String KS_PASS = "123456";
   public static final String KS_KEY_PASS = "123456";
 
-  public String getPath(String resourceName) {
+  public @NonNull String getPath(@NonNull String resourceName) {
     File file = new File("src/test/resources", resourceName);
     String absolutePath = file.getAbsolutePath();
 

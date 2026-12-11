@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.NonNull;
 
 @Entity
 @Table(name = "http_sessions", indexes = @Index(name = "http_sessions_expiry", columnList = "expires"))
@@ -17,10 +18,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class HttpSessionEntry {
     @Id
-    private String id;
+    private @NonNull String id;
     @Column(nullable = false)
     private long expires;
     @Lob
     @Column(nullable = false)
-    private byte[] json;
+    private byte @NonNull[] json;
 }

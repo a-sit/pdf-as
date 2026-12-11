@@ -11,6 +11,7 @@ import java.util.Random;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import lombok.NonNull;
 
 import at.gv.egiz.pdfas.api.processing.CoreSignParams;
 import at.gv.egiz.pdfas.api.processing.DocumentToSign;
@@ -27,7 +28,7 @@ import at.gv.egiz.pdfas.web.session.SessionJson;
 public abstract class RequestStoreContractTest {
     protected IRequestStore store;
 
-    protected abstract IRequestStore createStore();
+    protected abstract @NonNull IRequestStore createStore();
 
     @BeforeEach
     protected void initializeStore() {

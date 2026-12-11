@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import lombok.NonNull;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -69,7 +70,7 @@ class SameSiteBrowserTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class Flow {
         @Bean
-        RouterFunction<ServerResponse> cookieFlow() {
+        @NonNull RouterFunction<ServerResponse> cookieFlow() {
             return RouterFunctions.route()
                 .GET("/cookie-flow/start", request -> {
                     request.session().setAttribute("PDF_FILE_NAME", "browser-marker");

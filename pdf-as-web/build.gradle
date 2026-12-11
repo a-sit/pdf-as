@@ -101,6 +101,7 @@ dependencies {
 	implementation 'org.glassfish.web:jakarta.servlet.jsp.jstl:3.0.1'
 	implementation 'tools.jackson.module:jackson-module-jakarta-xmlbind-annotations'
 	api 'org.springframework.session:spring-session-core'
+	testFixturesImplementation "org.projectlombok:lombok:${lombokVersion}"
     testFixturesImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
     testFixturesApi "org.junit.jupiter:junit-jupiter-api:${junitVersion}"
     testImplementation group: 'jakarta.servlet', name: 'jakarta.servlet-api', version: jakartaServletVersion

@@ -5,6 +5,7 @@ import iaik.x509.X509Certificate;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
+import lombok.NonNull;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,8 +21,8 @@ public class VerifyResultJSONEncoder implements VerifyResultEncoder {
 	private static final Logger logger = LoggerFactory
 			.getLogger(VerifyResultJSONEncoder.class);
 
-	public void produce(HttpServletRequest request,
-			HttpServletResponse response, List<SignatureVerificationResult> results)
+	public void produce(@NonNull HttpServletRequest request,
+			@NonNull HttpServletResponse response, @NonNull List<SignatureVerificationResult> results)
 			throws IOException {
 		StringBuilder sb = new StringBuilder();
 

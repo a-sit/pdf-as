@@ -5,6 +5,7 @@ import iaik.x509.X509Certificate;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
+import lombok.NonNull;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,8 +15,8 @@ import at.gv.egiz.pdfas.common.exceptions.ErrorData;
 
 public class VerifyResultHTMLEncoder implements VerifyResultEncoder {
 
-	public void produce(HttpServletRequest request,
-			HttpServletResponse response, List<SignatureVerificationResult> results) throws IOException {
+	public void produce(@NonNull HttpServletRequest request,
+			@NonNull HttpServletResponse response, @NonNull List<SignatureVerificationResult> results) throws IOException {
 		StringBuilder sb = new StringBuilder();
 		
 		sb.append("<html><head><title></title></head><body>");

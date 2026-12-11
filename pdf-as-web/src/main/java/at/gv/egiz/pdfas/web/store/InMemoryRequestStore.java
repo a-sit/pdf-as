@@ -31,15 +31,15 @@ import lombok.val;
 import org.apache.commons.collections4.map.PassiveExpiringMap;
 
 public class InMemoryRequestStore extends IRequestStore {
-  private record SessionEntry(byte[] json, long expires) { }
-  private final Map<String, SessionEntry> sessions = new PassiveExpiringMap<>(
+  private record SessionEntry(byte @NonNull[] json, long expires) { }
+  private final @NonNull Map<String, SessionEntry> sessions = new PassiveExpiringMap<>(
       (id, entry) -> Math.max(0, entry.expires()));
 
   // expires after 10 minutes
   private static final long DEFAULT_EXPIRATION = 10 * 60 * 1000;
   
-  private final Map<String, byte[]> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
-  private final Map<String, byte[]> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
+  private final @NonNull Map<String, byte[]> reqStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
+  private final @NonNull Map<String, byte[]> respStore = new PassiveExpiringMap<>(DEFAULT_EXPIRATION);
   
   @Override
   protected synchronized byte[] doLoadSession(@NonNull String id) {
@@ -64,9 +64,11 @@ public class InMemoryRequestStore extends IRequestStore {
   }
 
   @Override
-  protected synchronized void doCleanupSessions() {
-    // this will cause the map to reclaim unused entries
-    val intentionallyUnused = sessions.size();
+  protected synchronized void doExpiredCleanup() {
+    // This causes the maps to reclaim expired entries.
+    val ignoredSessions = sessions.size();
+    val ignoredRequests = reqStore.size();
+    val ignoredResponses = respStore.size();
   }
 
   @Override
@@ -75,7 +77,7 @@ public class InMemoryRequestStore extends IRequestStore {
   }
 
   @Override
-  protected synchronized String doCreateRequest(byte[] json) {
+  protected synchronized @NonNull String doCreateRequest(byte @NonNull[] json) {
       while (true) {
         String sid = UUID.randomUUID().toString();
         if (!this.reqStore.containsKey(sid)) {
@@ -86,14 +88,14 @@ public class InMemoryRequestStore extends IRequestStore {
     }
 
   @Override
-  protected synchronized byte[] doFetchRequest(String id) {
+  protected synchronized byte[] doFetchRequest(@NonNull String id) {
     // workaround for https://issues.apache.org/jira/browse/COLLECTIONS-907
     val ignored = reqStore.containsKey(id);
     return reqStore.remove(id);
   }
 
   @Override
-  protected synchronized String doCreateResponse(byte[] response) {
+  protected synchronized @NonNull String doCreateResponse(byte @NonNull[] response) {
     while (true) {
       String sid = UUID.randomUUID().toString();
       if (!this.respStore.containsKey(sid)) {
@@ -104,7 +106,7 @@ public class InMemoryRequestStore extends IRequestStore {
   }
 
   @Override
-  protected synchronized byte[] doFetchResponse(String id) {
+  protected synchronized byte[] doFetchResponse(@NonNull String id) {
     // workaround for https://issues.apache.org/jira/browse/COLLECTIONS-907
     val ignored = respStore.containsKey(id);
     return respStore.remove(id);

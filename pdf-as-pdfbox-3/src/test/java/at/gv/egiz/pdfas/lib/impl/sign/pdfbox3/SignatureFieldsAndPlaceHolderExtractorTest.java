@@ -6,6 +6,7 @@ import java.util.List;
 
 import at.gv.egiz.pdfas.lib.impl.pdfbox3.PDFBoxPlaceholderExtractor;
 import lombok.SneakyThrows;
+import lombok.NonNull;
 import lombok.val;
 import org.apache.commons.io.IOUtils;
 import org.apache.pdfbox.Loader;
@@ -152,7 +153,7 @@ public class SignatureFieldsAndPlaceHolderExtractorTest {
   }
 
   @SneakyThrows
-  private static List<String> getPlaceHolders(String resourceName) {
+  private static @NonNull List<String> getPlaceHolders(@NonNull String resourceName) {
     try (val doc = Loader.loadPDF(IOUtils.toByteArray(
         SignatureFieldsAndPlaceHolderExtractorTest.class.getResource("/" + resourceName)))) {
       return PDFBoxPlaceholderExtractor.findEmptySignatureFields(doc);
@@ -160,7 +161,7 @@ public class SignatureFieldsAndPlaceHolderExtractorTest {
   }
 
   @SneakyThrows
-  public static SignaturePlaceholderData getNextSignaturePlaceHolder(String resourceName) {
+  public static SignaturePlaceholderData getNextSignaturePlaceHolder(@NonNull String resourceName) {
     try (val doc = Loader.loadPDF(IOUtils.toByteArray(
         SignatureFieldsAndPlaceHolderExtractorTest.class.getResource("/" + resourceName)))) {
       return PDFBoxPlaceholderExtractor.getNextUnusedSignaturePlaceholder(doc);

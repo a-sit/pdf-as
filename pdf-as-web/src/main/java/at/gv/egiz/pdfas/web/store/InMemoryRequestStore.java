@@ -89,7 +89,7 @@ public class InMemoryRequestStore extends IRequestStore {
   protected synchronized byte[] doFetchRequest(String id) {
     // workaround for https://issues.apache.org/jira/browse/COLLECTIONS-907
     val ignored = reqStore.containsKey(id);
-    return reqStore.remove(id); 
+    return reqStore.remove(id);
   }
 
   @Override

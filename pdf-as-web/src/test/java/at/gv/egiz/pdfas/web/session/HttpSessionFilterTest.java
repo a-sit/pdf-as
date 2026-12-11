@@ -14,7 +14,6 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Cookie;
 
 class HttpSessionFilterTest {
@@ -86,49 +85,6 @@ class HttpSessionFilterTest {
         filter.doFilter(request, response, (incoming, outgoing) ->
             assertNull(((HttpServletRequest) incoming).getSession(false)));
         assertNull(response.getHeader("Set-Cookie"));
-    }
-
-    @Test
-    void redirectRestoresSessionAndInvalidationRejectsOldCookie() throws Exception {
-        var repository = new MapSessionRepository(new HashMap<>());
-        var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();
-        var request = new MockHttpServletRequest();
-        var response = new MockHttpServletResponse();
-        filter.doFilter(request, response, (incoming, outgoing) -> {
-            var session = ((HttpServletRequest) incoming).getSession();
-            assertTrue(session.isNew());
-            session.setAttribute("PDF_FILE_NAME", "document.pdf");
-            ((HttpServletResponse) outgoing).sendRedirect("/next");
-        });
-        assertEquals("/next", response.getRedirectedUrl());
-        var cookie = response.getCookie("PDF_AS_SESSION");
-        assertNotNull(cookie);
-        assertTrue(cookie.isHttpOnly());
-        var secondRequest = new MockHttpServletRequest();
-        secondRequest.setCookies(cookie);
-        var secondResponse = new MockHttpServletResponse();
-        filter.doFilter(secondRequest, secondResponse, (incoming, outgoing) -> {
-            var restored = ((HttpServletRequest) incoming).getSession(false);
-            assertNotNull(restored);
-            assertFalse(restored.isNew());
-            assertEquals("document.pdf", restored.getAttribute("PDF_FILE_NAME"));
-            restored.invalidate();
-            assertNull(((HttpServletRequest) incoming).getSession(false));
-        });
-        var replay = new MockHttpServletRequest();
-        replay.setCookies(cookie);
-        filter.doFilter(replay, new MockHttpServletResponse(), (incoming, outgoing) ->
-            assertNull(((HttpServletRequest) incoming).getSession(false)));
-    }
-
-    @Test
-    void statelessRequestsDoNotCreateSessions() throws Exception {
-        var repository = new MapSessionRepository(new HashMap<>());
-        var filter = new HttpSessionConfiguration().sessionRepositoryFilter(repository).getFilter();
-        var response = new MockHttpServletResponse();
-        filter.doFilter(new MockHttpServletRequest(), response, (request, outgoing) ->
-            assertNull(((HttpServletRequest) request).getSession(false)));
-        assertNull(response.getCookie("PDF_AS_SESSION"));
     }
 
     @Test

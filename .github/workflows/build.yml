@@ -91,7 +91,18 @@ jobs:
           java-version: 17
           cache: gradle
 
+      - name: Install cloudflared
+        continue-on-error: true
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 --max-time 60 https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            --output "$RUNNER_TEMP/cloudflared"
+          chmod +x "$RUNNER_TEMP/cloudflared"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
       - name: Compile & Test
+        env:
+          CATALINA_BASE: ${{ github.workspace }}/${{ env.REPO_PATH }}/pdf-as-web/build/test-tomcat
         run: ./gradlew --warning-mode all clean build jacocoRootReport
 
       - name: Upload Analysis Reports
@@ -105,6 +116,8 @@ jobs:
             ${{ env.REPO_PATH }}/**/build/reports/checkstyle/*.xml
             ${{ env.REPO_PATH }}/build/reports/jacoco/aggregate/jacocoTestReport.xml
             ${{ env.REPO_PATH }}/**/build/test-results/test/TEST-*.xml
+            ${{ env.REPO_PATH }}/pdf-as-web/build/tmp/headless-chrome/
+            ${{ env.REPO_PATH }}/pdf-as-web/build/test-tomcat/logs/
           if-no-files-found: warn
           retention-days: 1
 

@@ -107,12 +107,16 @@ dependencies {
     testImplementation group: 'jakarta.servlet', name: 'jakarta.servlet-api', version: jakartaServletVersion
 	testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-webmvc-test', version: springBootVersion
 	testImplementation group: 'org.apache.cxf', name: 'cxf-rt-transports-http-jetty', version: cxfVersion
+    testImplementation 'org.seleniumhq.selenium:selenium-chrome-driver'
+    testImplementation 'org.seleniumhq.selenium:selenium-support'
 }
 
 bootRun {
 	jvmArgs = [ '-Dpdf-as-web.conf=' + System.getProperty("user.home") + '/.pdfas/pdf-as-web.properties' ]
 }
 
+
+apply from: rootProject.file('gradle/remote-bku.gradle')
 
 test {
     systemProperties 'pdf-as-web.conf': System.getProperty("user.home") + '/.pdfas/pdf-as-web.properties'

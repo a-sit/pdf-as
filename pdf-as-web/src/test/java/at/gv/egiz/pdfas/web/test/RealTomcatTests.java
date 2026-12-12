@@ -30,7 +30,7 @@ public class RealTomcatTests {
   @Test
   public void urlDownloadUsesItsOwnSessionDespiteAnUnrelatedBrowserCookie() throws Exception {
     var session = store.createSession();
-    var result = new SignatureVerificationResult(true, null, null, null, null, false, null, null);
+    var result = new SignatureVerificationResult(true, null, null, null, null, false, null, new int[] {0, 3});
     session.setAttribute("VERIFICATION_RESULT", new VerificationResult(new byte[] {1, 2, 3}, List.of(result)));
     store.save(session);
     var unrelated = store.createSession();

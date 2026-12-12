@@ -96,13 +96,13 @@ public class SignatureTest {
     public void certificateJsonRoundTrip() throws Exception {
         val parameter = PdfAsFactory.createSignParameter(pdfAs.getConfiguration());
         val certificate = getKeystoreSigner("test-key").getCertificate(parameter);
-        val result = new SignatureVerificationResult(false, null, null, null, null, false, certificate, null);
+        val result = new SignatureVerificationResult(false, null, null, null, null, false, certificate, new int[0]);
         val mapper = JsonMapper.builder().addModule(new X509CertificateModule()).build();
 
         Assert.assertEquals(certificate, mapper.readValue(mapper.writeValueAsString(result),
             SignatureVerificationResult.class).signerCertificate());
 
-        val withoutCertificate = new SignatureVerificationResult(false, null, null, null, null, false, null, null);
+        val withoutCertificate = new SignatureVerificationResult(false, null, null, null, null, false, null, new int[0]);
         Assert.assertNull(mapper.readValue(mapper.writeValueAsString(withoutCertificate),
             SignatureVerificationResult.class).signerCertificate());
     }

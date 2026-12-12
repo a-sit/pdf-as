@@ -25,6 +25,7 @@ package at.gv.egiz.pdfas.web.servlets;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Arrays;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
@@ -87,6 +88,23 @@ public class PDFSignatureData extends HttpServlet {
 					.getVerificationResult(request);
 
 			if (id >= 0 && id < vResult.results().size()) {
+				int[] byteRanges = vResult.results().get(id).signedByteRanges();
+				if (byteRanges.length < 2 || byteRanges.length % 2 != 0) {
+					logger.warn("Refusing to return verification result data for illegal signature byte range length {}", byteRanges.length);
+					response.sendError(HttpServletResponse.SC_NOT_FOUND);
+					return;
+				}
+				int revisionLength = 0;
+				for (int i = 0; i < byteRanges.length; i += 2) {
+					long end = (long) byteRanges[i] + byteRanges[i + 1];
+					if (byteRanges[i] < revisionLength || byteRanges[i + 1] < 0
+							|| end > vResult.inputData().length) {
+						logger.warn("Refusing to return verification result data for illegal range ({} at {})", Arrays.toString(byteRanges), i);
+						response.sendError(HttpServletResponse.SC_NOT_FOUND);
+						return;
+					}
+					revisionLength = (int) end;
+				}
 				
 				response.setHeader(
 						"Content-Disposition",
@@ -94,7 +112,8 @@ public class PDFSignatureData extends HttpServlet {
 				response.setContentType("application/pdf");
 				response.setHeader("X-Content-Type-Options", "nosniff");
 				OutputStream os = response.getOutputStream();
-				os.write(vResult.inputData());
+				// Keep the signature contents gap, but exclude later PDF revisions.
+				os.write(vResult.inputData(), 0, revisionLength);
 				os.close();
 			} else {
 				logger.warn("Verification DATA not found! for id {} in session {}", request.getParameter(SIGN_ID), request.getSession().getId());

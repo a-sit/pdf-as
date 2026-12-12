@@ -1,0 +1,74 @@
+import java.util.concurrent.TimeUnit
+
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+
+abstract class RemoteBkuTunnel implements BuildService<RemoteBkuTunnel.Parameters>, AutoCloseable {
+    private static final Logger LOGGER = Logging.getLogger(RemoteBkuTunnel)
+
+    interface Parameters extends BuildServiceParameters {
+        RegularFileProperty getLogFile()
+    }
+
+    private Process process
+
+    void start() {
+        def log = parameters.logFile.get().asFile
+        log.parentFile.mkdirs()
+        try {
+            process = new ProcessBuilder('cloudflared', 'tunnel', '--url', 'https://localhost:8443', '--no-tls-verify')
+                .redirectErrorStream(true).redirectOutput(log).start()
+            LOGGER.lifecycle("Started remote BKU tunnel (PID ${process.pid()})")
+        } catch (IOException unavailable) {
+            LOGGER.warn("Remote BKU signing will be skipped: could not start cloudflared: ${unavailable.message}")
+        }
+    }
+
+    String publicUrl() {
+        if (process == null) return ''
+        def log = parameters.logFile.get().asFile
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
+        while (process.isAlive() && System.nanoTime() < deadline) {
+            def url = log.text =~ /https:\/\/[a-z0-9-]+\.trycloudflare\.com/
+            if (url.find()) return url.group()
+            TimeUnit.SECONDS.sleep(1)
+        }
+        LOGGER.warn("Remote BKU signing will be skipped: cloudflared did not provide a URL; see ${log}")
+        return ''
+    }
+
+    @Override
+    void close() {
+        if (process != null) {
+            process.destroyForcibly().waitFor()
+            LOGGER.lifecycle("Stopped remote BKU tunnel (PID ${process.pid()})")
+        }
+    }
+}
+
+def tunnel = gradle.sharedServices.registerIfAbsent('remoteBkuTunnel', RemoteBkuTunnel) {
+    parameters.logFile = layout.buildDirectory.file('tmp/headless-chrome/cloudflared.log')
+}
+def startTunnel = tasks.register('startRemoteBkuTunnel') {
+    usesService(tunnel)
+    doLast { tunnel.get().start() }
+}
+
+// Ordering alone leaves compile-only builds free of tunnel startup.
+rootProject.allprojects { otherProject ->
+    otherProject.tasks.matching { it.name.startsWith('compile') }.configureEach {
+        mustRunAfter(startTunnel)
+    }
+}
+startTunnel.configure {
+    mustRunAfter(rootProject.allprojects.collect { it.tasks.matching { it.name == 'clean' } })
+}
+
+tasks.named('test', Test) {
+    dependsOn(startTunnel)
+    usesService(tunnel)
+    // Do not cache results from live-service tests.
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    doFirst { systemProperty('pdfas.test.publicUrl', tunnel.get().publicUrl()) }
+}

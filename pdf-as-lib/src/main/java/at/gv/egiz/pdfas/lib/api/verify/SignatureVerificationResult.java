@@ -25,6 +25,7 @@ package at.gv.egiz.pdfas.lib.api.verify;
 
 import java.security.cert.X509Certificate;
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
+import lombok.NonNull;
 
 public record SignatureVerificationResult(
 	/**
@@ -79,5 +80,5 @@ public record SignatureVerificationResult(
 	X509Certificate signerCertificate,
 
     /** Byte ranges covered by this signature in the shared input document. */
-    int[] signedByteRanges
+    int @NonNull[] signedByteRanges
 ) { }

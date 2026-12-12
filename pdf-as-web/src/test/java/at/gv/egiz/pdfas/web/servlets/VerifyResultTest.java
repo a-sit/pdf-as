@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import at.gv.egiz.pdfas.common.exceptions.PDFASError;
 import at.gv.egiz.pdfas.common.exceptions.ErrorData;
+import at.gv.egiz.pdfas.lib.api.ByteArrayDataSource;
+import at.gv.egiz.pdfas.lib.api.PdfAsFactory;
 import at.gv.egiz.pdfas.lib.api.verify.SignatureVerificationResult;
 import at.gv.egiz.pdfas.lib.api.verify.SignatureCheck;
 import at.gv.egiz.pdfas.lib.api.verify.VerificationResult;
+import at.gv.egiz.pdfas.lib.api.verify.VerifyParameter.SignatureVerificationLevel;
 import at.gv.egiz.pdfas.lib.impl.verify.SignatureInputData;
+import at.gv.egiz.pdfas.sigs.pades.PAdESSignerKeystore;
 import at.gv.egiz.pdfas.web.config.WebConfiguration;
 import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
 import at.gv.egiz.pdfas.web.helper.VerifyResultEncoder;
@@ -15,7 +19,13 @@ import at.gv.egiz.pdfas.web.helper.VerifyResultHTMLEncoder;
 import at.gv.egiz.pdfas.web.helper.VerifyResultJSONEncoder;
 import iaik.x509.X509Certificate;
 import jakarta.servlet.Servlet;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -81,6 +91,56 @@ class VerifyResultTest {
         }
         assertArrayEquals(new byte[] {0, 1, 4, 5},
             new SignatureInputData(inputData, result.signedByteRanges()).getSignatureInputBytes());
+    }
+
+    @Test
+    void downloadsTheRevisionCoveredByEachSignature() throws Exception {
+        var pdfAs = PdfAsFactory.createPdfAs(new File("src/test/resources/config/pdfas"));
+        var signer = new PAdESSignerKeystore("src/test/resources/config/pdfas/test.p12",
+            "1", "123456", "123456", "PKCS12");
+        var output = new ByteArrayOutputStream();
+        try (var document = new PDDocument()) {
+            document.addPage(new PDPage());
+            document.save(output);
+        }
+        byte[] document = output.toByteArray();
+        var revisions = new ArrayList<byte[]>();
+        for (int i = 0; i < 2; i++) {
+            var parameter = PdfAsFactory.createSignParameter(pdfAs.getConfiguration());
+            parameter.setSignatureProfileId("INVISIBLE");
+            output.reset();
+            pdfAs.sign(parameter, new ByteArrayDataSource(document), signer, output);
+            document = output.toByteArray();
+            revisions.add(document);
+        }
+        assertTrue(revisions.get(0).length < revisions.get(1).length);
+        var verifyParameter = PdfAsFactory.createVerifyParameter(pdfAs.getConfiguration());
+        verifyParameter.setWhichSignature(-1);
+        verifyParameter.setSignatureVerificationLevel(SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION);
+        var verification = pdfAs.verify(verifyParameter, new ByteArrayDataSource(document));
+        assertEquals(2, verification.results().size());
+
+        var request = new MockHttpServletRequest("GET", "/signData");
+        PdfAsHelper.setVerificationResult(request, verification);
+        Servlet servlet = new PDFSignatureData();
+        for (int i = 0; i < revisions.size(); i++) {
+            request.setParameter("SIGID", Integer.toString(i));
+            var response = new MockHttpServletResponse();
+            servlet.service(request, response);
+            assertEquals(200, response.getStatus());
+            assertEquals("application/pdf", response.getContentType());
+            byte[] downloaded = response.getContentAsByteArray();
+            assertArrayEquals(revisions.get(i), downloaded);
+            try (var pdf = Loader.loadPDF(downloaded)) {
+                assertEquals(i + 1, pdf.getSignatureDictionaries().size());
+            }
+            var verified = pdfAs.verify(verifyParameter, new ByteArrayDataSource(downloaded));
+            assertEquals(i + 1, verified.results().size());
+            for (var signature : verified.results()) {
+                assertTrue(signature.verificationDone());
+                assertEquals(0, signature.valueCheckCode().code());
+            }
+        }
     }
 
     private static SignatureVerificationResult result(boolean processed) throws Exception {

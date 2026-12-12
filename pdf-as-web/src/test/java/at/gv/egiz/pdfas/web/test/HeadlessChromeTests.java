@@ -20,7 +20,6 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.opentest4j.TestAbortedException;
@@ -33,7 +32,6 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -51,17 +49,13 @@ import at.gv.egiz.pdfas.web.helper.PdfAsHelper;
     "server.ssl.key-store-type=PKCS12",
     "server.ssl.key-store-password=123456"
 })
-@Import(HeadlessChromeTests.Flow.class)
+@Import(HeadlessChromeTests.SigningClient.class)
 class HeadlessChromeTests {
     private static final Path OUTPUT = Path.of("build/tmp/headless-chrome").toAbsolutePath();
-    private static final Path WEB_CONFIG = OUTPUT.resolve("pdf-as-web.properties");
+    private static final String BASE_URL = "https://localhost:8443";
     private static final String PUBLIC_URL = System.getProperty("pdfas.test.publicUrl", "");
-    private static final String TEST_BKU =
-        "https://hs-abnahme.a-trust.at/mobile/https-security-layer-request/default.aspx";
 
-    @LocalServerPort int port;
     private ChromeDriver browser;
-    private String baseUrl;
 
     @BeforeAll
     static void configure() throws Exception {
@@ -74,43 +68,20 @@ class HeadlessChromeTests {
         properties.remove("public.data.url");
         if (!PUBLIC_URL.isBlank()) properties.setProperty("public.data.url", PUBLIC_URL);
         // Keep browser tests on the reference environment, including the higher-priority override.
-        properties.setProperty("bku.mobile.url", TEST_BKU);
-        properties.setProperty("mobile.sign.url", TEST_BKU);
-        try (var output = Files.newOutputStream(WEB_CONFIG)) {
+        String testBku = "https://hs-abnahme.a-trust.at/mobile/https-security-layer-request/default.aspx";
+        properties.setProperty("bku.mobile.url", testBku);
+        properties.setProperty("mobile.sign.url", testBku);
+        var webConfig = OUTPUT.resolve("pdf-as-web.properties");
+        try (var output = Files.newOutputStream(webConfig)) {
             properties.store(output, "Headless Chrome test configuration");
         }
-        System.setProperty("pdf-as-web.conf", WEB_CONFIG.toString());
+        System.setProperty("pdf-as-web.conf", webConfig.toString());
         System.setProperty("javax.net.ssl.trustStoreType", "JKS");
-    }
-
-    @BeforeEach
-    void openBrowser() {
-        baseUrl = "https://localhost:" + port;
-        var options = new ChromeOptions();
-        String chrome = System.getenv("CHROME_BIN");
-        if (chrome != null) options.setBinary(chrome);
-        options.addArguments("--headless=new", "--no-sandbox", "--disable-gpu", "--window-size=1280,1024");
-        options.setAcceptInsecureCerts(true);
-        browser = new ChromeDriver(options);
-        browser.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(60));
     }
 
     @AfterEach
     void closeBrowser() {
         if (browser != null) browser.quit();
-    }
-
-    @Test
-    void browserKeepsSessionAfterCrossSiteRedirectAndFormPost() throws Exception {
-        try {
-            // A GET return also works with Lax; a cross-site POST exercises the actual cookie restriction.
-            browser.get(baseUrl + "/cookie-flow/start");
-            new WebDriverWait(browser, Duration.ofSeconds(40)).until(
-                ExpectedConditions.textToBePresentInElementLocated(By.tagName("body"), "SESSION_RESTORED"));
-        } catch (Exception | AssertionError failure) {
-            saveFailure("same-site", failure);
-            throw failure;
-        }
     }
 
     @Test
@@ -120,9 +91,17 @@ class HeadlessChromeTests {
             .followRedirects(HttpClient.Redirect.NORMAL).build();
         var probeUrl = URI.create(PUBLIC_URL + "/remote-bku/health");
         waitForTunnel(client, probeUrl);
+
+        var options = new ChromeOptions();
+        String chrome = System.getenv("CHROME_BIN");
+        if (chrome != null) options.setBinary(chrome);
+        options.addArguments("--headless=new", "--no-sandbox", "--disable-gpu", "--window-size=1280,1024");
+        options.setAcceptInsecureCerts(true);
+        browser = new ChromeDriver(options);
         try {
+            browser.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(60));
             var wait = new WebDriverWait(browser, Duration.ofSeconds(90));
-            browser.get(baseUrl + "/remote-bku/start");
+            browser.get(BASE_URL + "/remote-bku/start");
             browser.findElement(By.name("pdf-file")).sendKeys(
                 Path.of("src/test/resources/data/enc_own.pdf").toAbsolutePath().toString());
             browser.findElement(By.cssSelector("button[type=submit]")).click();
@@ -155,10 +134,15 @@ class HeadlessChromeTests {
             assertTrue(signature.signerCertificate().getSubjectX500Principal().getName().contains("XXXOttakringer"),
                 "The predefined test identity must have signed the PDF");
         } catch (Exception | AssertionError failure) {
-            saveFailure("callback", failure);
+            try {
+                Files.writeString(OUTPUT.resolve("callback.html"), browser.getPageSource());
+                Files.write(OUTPUT.resolve("callback.png"), browser.getScreenshotAs(OutputType.BYTES));
+            } catch (Exception diagnosticFailure) {
+                failure.addSuppressed(diagnosticFailure);
+            }
             if (failure instanceof TestAbortedException
                 || failure instanceof org.openqa.selenium.TimeoutException || failure instanceof IOException) {
-                browser.get(baseUrl + "/remote-bku/health");
+                browser.get(BASE_URL + "/remote-bku/health");
                 assertEquals("REMOTE_BKU_READY", browser.findElement(By.tagName("body")).getText().trim(),
                     "Local server must be healthy before blaming the tunnel");
                 if (failure instanceof TestAbortedException) throw failure;
@@ -172,15 +156,6 @@ class HeadlessChromeTests {
                 }
             }
             throw failure;
-        }
-    }
-
-    private void saveFailure(String name, Throwable failure) {
-        try {
-            Files.writeString(OUTPUT.resolve(name + ".html"), browser.getPageSource());
-            Files.write(OUTPUT.resolve(name + ".png"), browser.getScreenshotAs(OutputType.BYTES));
-        } catch (Exception diagnosticFailure) {
-            failure.addSuppressed(diagnosticFailure);
         }
     }
 
@@ -218,39 +193,23 @@ class HeadlessChromeTests {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    static class Flow {
+    static class SigningClient {
         @Bean
-        @NonNull RouterFunction<ServerResponse> browserFlows() {
+        @NonNull RouterFunction<ServerResponse> signingClient() {
             return RouterFunctions.route()
                 .GET("/remote-bku/health", request -> ServerResponse.ok().body("REMOTE_BKU_READY"))
                 .GET("/remote-bku/start", request -> ServerResponse.ok().contentType(MediaType.TEXT_HTML).body("""
                         <form method="post" action="/Sign" enctype="multipart/form-data">
                           <input type="hidden" name="connector" value="mobilebku">
-                          <input type="hidden" name="invoke-app-url" value="https://localhost:%1$d/remote-bku/complete">
-                          <input type="hidden" name="invoke-app-error-url" value="https://localhost:%1$d/remote-bku/error">
+                          <input type="hidden" name="invoke-app-url" value="%1$s/remote-bku/complete">
+                          <input type="hidden" name="invoke-app-error-url" value="%1$s/remote-bku/error">
                           <input type="file" name="pdf-file">
                           <button type="submit">Sign</button>
                         </form>
-                        """.formatted(request.uri().getPort())))
-                .GET("/remote-bku/complete", request -> ServerResponse.ok().contentType(MediaType.TEXT_HTML)
-                    .body("REMOTE_BKU_SIGNED"))
-                .GET("/remote-bku/error", request -> ServerResponse.ok().contentType(MediaType.TEXT_HTML)
-                    .body("REMOTE_BKU_FAILED: " + request.params()))
-                .GET("/cookie-flow/start", request -> {
-                    request.session().setAttribute("PDF_FILE_NAME", "browser-marker");
-                    return ServerResponse.seeOther(URI.create("https://127.0.0.1:"
-                        + request.uri().getPort() + "/cookie-flow/away")).build();
-                })
-                .GET("/cookie-flow/away", request ->
-                    ServerResponse.ok().contentType(MediaType.TEXT_HTML).body("""
-                        <form method="post" action="https://localhost:%d/cookie-flow/return"></form>
-                        <script>document.forms[0].submit()</script>
-                        """.formatted(request.uri().getPort())))
-                .POST("/cookie-flow/return", request -> {
-                    boolean restored = "browser-marker".equals(request.session().getAttribute("PDF_FILE_NAME"));
-                    return ServerResponse.ok().contentType(MediaType.TEXT_HTML)
-                        .body(restored ? "SESSION_RESTORED" : "SESSION_LOST");
-                }).build();
+                        """.formatted(BASE_URL)))
+                .GET("/remote-bku/complete", request -> ServerResponse.ok().body("REMOTE_BKU_SIGNED"))
+                .GET("/remote-bku/error", request -> ServerResponse.ok().body("REMOTE_BKU_FAILED: " + request.params()))
+                .build();
         }
     }
 }

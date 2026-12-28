@@ -3,7 +3,6 @@ package at.gv.egiz.pdfas.web.session;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.session.MapSession;
@@ -48,7 +47,7 @@ public final class SessionJson {
         Map.entry("PDF_SIGNING_RESULT", PdfasSignResponse.class),
         Map.entry("PDF_STATISTICS", StatisticEvent.class),
         Map.entry("PDF_SL_INTERACTIVE", Connector.class),
-        Map.entry("PDF_LOCALE", Locale.class),
+        Map.entry("PDF_LOCALE", String.class),
         Map.entry("PDF_ERR_DATA", ErrorData.class),
         Map.entry("PDF_RESPONSE_MODE", PDF_RESPONSE_MODES.class),
         Map.entry("PDF_VER_LEVEL", SignatureVerificationLevel.class),

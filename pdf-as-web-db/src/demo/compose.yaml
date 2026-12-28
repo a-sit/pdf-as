@@ -1,0 +1,81 @@
+x-web: &web
+  image: pdf-as-web-demo:local
+  build: .
+  restart: unless-stopped
+  environment: &web-environment
+    PDFAS_PUBLIC_URL: "${PDFAS_PUBLIC_URL:?Set PDFAS_PUBLIC_URL to the external HTTPS application URL}"
+  networks:
+    - frontend
+    - database
+  healthcheck:
+    test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/pdf-as-web/actuator/health"]
+    interval: 5s
+    timeout: 5s
+    start_period: 60s
+    retries: 36
+
+services:
+  nginx:
+    image: nginx:1.28-alpine
+    ports:
+      - "${PDFAS_BIND_ADDRESS:-127.0.0.1}:${PDFAS_PORT:-8080}:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./tomcat/webapps/pdf-as-web/assets:/var/www/pdf-as-assets:ro
+    networks:
+      - frontend
+    depends_on:
+      web-olive:
+        condition: service_healthy
+      web-mauve:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web-olive:
+    <<: *web
+    environment:
+      <<: *web-environment
+      PDFAS_DEMO_INSTANCE: olive
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web-mauve:
+    <<: *web
+    environment:
+      <<: *web-environment
+      PDFAS_DEMO_INSTANCE: mauve
+    depends_on:
+      db:
+        condition: service_healthy
+      # Let one node finish Hibernate's initial schema creation first.
+      web-olive:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.4
+    command: ["--max-allowed-packet=128M"]
+    environment:
+      MARIADB_DATABASE: pdfas
+      MARIADB_USER: pdfasweb
+      MARIADB_PASSWORD: pdfasweb
+      MARIADB_ROOT_PASSWORD: demo-root
+    volumes:
+      - database:/var/lib/mysql
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 36
+    restart: unless-stopped
+
+networks:
+  frontend:
+  database:
+    internal: true
+
+volumes:
+  database:

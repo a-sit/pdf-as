@@ -126,6 +126,44 @@ tasks.register('buildTomcatTar', Tar) {
     compression = Compression.NONE
 }
 
+def demoDirectory = layout.buildDirectory.dir('demo-deployment')
+
+tasks.register('prepareDemoDeployment', Sync) {
+    group = 'distribution'
+    description = 'Assembles the four-container cluster demo without requiring Docker.'
+    dependsOn('injectPdfAsWebApp')
+
+    from('src/demo') {
+        exclude 'server.xml'
+    }
+    from(tomcatHome) {
+        exclude 'webapps/pdf-as-web.war', 'conf/server.xml'
+        into 'tomcat'
+    }
+    from(zipTree(tasks.named('putDbExtensionIntoWebApp', Zip).flatMap { it.archiveFile })) {
+        into 'tomcat/webapps/pdf-as-web'
+    }
+    from('src/demo/server.xml') {
+        into 'tomcat/conf'
+    }
+    preserve {
+        include '.env', '*.env'
+    }
+    into(demoDirectory)
+}
+
+tasks.register('demoDeploymentZip', Zip) {
+    group = 'distribution'
+    description = 'Packages the standalone four-container cluster demo.'
+    from(tasks.named('prepareDemoDeployment')) {
+        exclude '.env', '*.env'
+    }
+    archiveFileName = "pdf-as-web-demo-${project.version}.zip"
+    destinationDirectory = layout.buildDirectory
+}
+
+apply from: rootProject.file('gradle/demo-tunnel.gradle')
+
 tasks.register('releaseConfig', Copy) {
     from(webProject.layout.projectDirectory.file('src/main/configuration/pdf-as-web.properties'))
     into(releasesDirectory.dir("cfg"))

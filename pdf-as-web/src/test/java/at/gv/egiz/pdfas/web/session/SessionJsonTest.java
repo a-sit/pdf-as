@@ -38,7 +38,7 @@ class SessionJsonTest {
         session.setAttribute("PDF_SIGNING_RESULT", PdfasSignResponse.builder().requestId("request").build());
         session.setAttribute("PDF_STATISTICS", new StatisticEvent());
         session.setAttribute("PDF_SL_INTERACTIVE", Connector.MOBILEBKU);
-        session.setAttribute("PDF_LOCALE", Locale.GERMAN);
+        session.setAttribute("PDF_LOCALE", "DE");
         session.setAttribute("PDF_ERR_DATA", new ErrorData("error", List.of("frame"), "Exception", 1L));
         session.setAttribute("PDF_RESPONSE_MODE", PDF_RESPONSE_MODES.direct);
         session.setAttribute("PDF_VER_LEVEL", SignatureVerificationLevel.INTEGRITY_ONLY_VERIFICATION);
@@ -92,7 +92,7 @@ class SessionJsonTest {
         session.setAttribute("unknown", "value");
         assertThrows(RuntimeException.class, () -> SessionJson.serialize(session));
         session.removeAttribute("unknown");
-        session.setAttribute("PDF_LOCALE", "de");
+        session.setAttribute("PDF_LOCALE", Locale.GERMAN);
         assertThrows(RuntimeException.class, () -> SessionJson.serialize(session));
     }
 

@@ -10,6 +10,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
+import org.hibernate.Length;
 
 @Entity
 @Table(name = "http_sessions", indexes = @Index(name = "http_sessions_expiry", columnList = "expires"))
@@ -22,6 +23,6 @@ public class HttpSessionEntry {
     @Column(nullable = false)
     private long expires;
     @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, length = Length.LONG32)
     private byte @NonNull[] json;
 }

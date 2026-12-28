@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
+import org.hibernate.Length;
 import org.hibernate.annotations.UuidGenerator;
 
 @Setter
@@ -20,7 +21,7 @@ public class Request {
 	@Column(name = "expires", nullable = false)
 	private long expires;
 	@Lob
-	@Column(name = "json", nullable = false)
+	@Column(name = "json", nullable = false, length = Length.LONG32)
 	private byte @NonNull[] json;
 
 }

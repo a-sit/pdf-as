@@ -10,6 +10,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
+import org.hibernate.Length;
 import org.hibernate.annotations.UuidGenerator;
 
 @Setter
@@ -26,7 +27,7 @@ public class Response {
 	@Column(name = "expires", nullable = false)
 	private long expires;
 	@Lob
-	@Column(name = "signedResponse", nullable = false)
+	@Column(name = "signedResponse", nullable = false, length = Length.LONG32)
 	private byte @NonNull[] signedResponse;
 
 

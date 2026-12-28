@@ -1,0 +1,193 @@
+import java.util.concurrent.TimeUnit
+
+import javax.inject.Inject
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+import org.gradle.process.ExecOperations
+
+abstract class DemoTunnelSession implements BuildService<DemoTunnelSession.Parameters>, AutoCloseable {
+    private static final Logger LOGGER = Logging.getLogger(DemoTunnelSession)
+
+    interface Parameters extends BuildServiceParameters {
+        DirectoryProperty getDeploymentDirectory()
+        RegularFileProperty getLogFile()
+        Property<Integer> getPort()
+        Property<Integer> getPublicUrlTimeoutSeconds()
+    }
+
+    @Inject
+    abstract ExecOperations getExecOperations()
+
+    private Process tunnel
+    private ServerSocket portReservation
+    private Map<String, String> composeEnvironment
+    private boolean composeStarted
+
+    static List<String> composeCommand() {
+        ['docker', 'compose', '--project-name', 'pdfas-demo-tunnel']
+    }
+
+    synchronized void startTunnel() {
+        int port = parameters.port.get()
+        if (port < 1 || port > 65535) throw new GradleException('PDFAS_PORT must be between 1 and 65535')
+        if (parameters.publicUrlTimeoutSeconds.get() < 1) {
+            throw new GradleException('PDFAS_PUBLIC_URL_TIMEOUT_SECONDS must be greater than zero')
+        }
+        try {
+            // Reserve the origin port during assembly so the early tunnel cannot expose another local application.
+            portReservation = new ServerSocket(port, 0, InetAddress.getByName('127.0.0.1'))
+        } catch (IOException unavailable) {
+            throw new GradleException("Demo port ${port} is unavailable; set PDFAS_PORT to a free port.", unavailable)
+        }
+        def log = parameters.logFile.get().asFile
+        log.parentFile.mkdirs()
+        def config = new File(log.parentFile, 'config.yml')
+        config.text = '{}\n'
+        try {
+            tunnel = new ProcessBuilder('cloudflared', 'tunnel', '--config', config.absolutePath,
+                '--no-autoupdate', '--url', "http://127.0.0.1:${port}".toString())
+                .redirectErrorStream(true).redirectOutput(log).start()
+        } catch (IOException unavailable) {
+            throw new GradleException('Cannot start cloudflared. Install it and add it to PATH.', unavailable)
+        }
+        LOGGER.lifecycle("Started cloudflared before demo assembly; log: ${log}")
+    }
+
+    synchronized Map<String, String> startContainers() {
+        def log = parameters.logFile.get().asFile
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90)
+        String publicUrl
+        while (tunnel.isAlive() && System.nanoTime() < deadline) {
+            def match = log.text =~ /https:\/\/[a-z0-9-]+\.trycloudflare\.com/
+            if (match.find()) {
+                publicUrl = match.group() + '/pdf-as-web'
+                break
+            }
+            TimeUnit.SECONDS.sleep(1)
+        }
+        if (!publicUrl) throw new GradleException("Cloudflared did not provide a public URL; see ${log}")
+        composeEnvironment = [
+            PDFAS_PUBLIC_URL: publicUrl,
+            PDFAS_BIND_ADDRESS: '127.0.0.1',
+            PDFAS_PORT: parameters.port.get().toString()
+        ]
+        portReservation.close()
+        portReservation = null
+        // Even a failed or cancelled 'up' can leave some containers running.
+        composeStarted = true
+        def deploymentDirectory = parameters.deploymentDirectory.get().asFile
+        def environmentValues = composeEnvironment
+        def upCommand = composeCommand() + ['up', '--build', '-d', '--wait', '--wait-timeout', '240']
+        execOperations.exec { spec ->
+            spec.workingDir(deploymentDirectory)
+            spec.environment(environmentValues)
+            spec.commandLine(upCommand)
+        }
+        def logsCommand = composeCommand() + ['logs', '--no-color']
+        execOperations.exec { spec ->
+            spec.workingDir(deploymentDirectory)
+            spec.environment(environmentValues)
+            spec.commandLine(logsCommand)
+        }
+        waitForPublicUrl(publicUrl)
+        LOGGER.lifecycle("\nPublic demo URL: ${publicUrl}\nCtrl+C stops cloudflared and removes all four containers and the demo database volume.\n")
+        return composeEnvironment
+    }
+
+    private void waitForPublicUrl(String publicUrl) {
+        int timeout = parameters.publicUrlTimeoutSeconds.get()
+        LOGGER.lifecycle("Waiting up to ${timeout}s for public DNS and HTTPS readiness...")
+        long started = System.nanoTime()
+        long deadline = started + TimeUnit.SECONDS.toNanos(timeout)
+        long nextUpdate = started
+        String lastFailure = 'No response'
+        while (tunnel.isAlive() && System.nanoTime() < deadline) {
+            HttpURLConnection connection
+            try {
+                connection = (HttpURLConnection) new URI(publicUrl + '/').toURL().openConnection()
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.instanceFollowRedirects = false
+                int status = connection.responseCode
+                if (status == HttpURLConnection.HTTP_OK) return
+                lastFailure = "HTTP ${status}"
+            } catch (IOException failure) {
+                lastFailure = "${failure.class.simpleName}: ${failure.message}"
+            } finally {
+                connection?.disconnect()
+            }
+            long now = System.nanoTime()
+            if (now >= nextUpdate) {
+                long elapsed = TimeUnit.NANOSECONDS.toSeconds(now - started)
+                LOGGER.lifecycle("Public endpoint not ready after ${elapsed}s: ${lastFailure} (timeout ${timeout}s)")
+                nextUpdate = now + TimeUnit.SECONDS.toNanos(30)
+            }
+            TimeUnit.SECONDS.sleep(2)
+        }
+        long waited = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - started)
+        throw new GradleException("Public demo URL is not reachable: ${publicUrl} (${lastFailure}). "
+            + "Waited ${waited}s (timeout ${timeout}s). Cloudflared running: ${tunnel.isAlive()}. "
+            + "See ${parameters.logFile.get().asFile}. "
+            + 'Set PDFAS_PUBLIC_URL_TIMEOUT_SECONDS to allow more time for DNS and HTTPS readiness.')
+    }
+
+    @Override
+    synchronized void close() {
+        tunnel?.destroyForcibly()
+        portReservation?.close()
+        if (!composeStarted) return
+        LOGGER.lifecycle('Removing the entire demo stack, including MariaDB and its database volume...')
+        def log = new File(parameters.logFile.get().asFile.parentFile, 'compose-down.log')
+        try {
+            // Cleanup must still run after Gradle cancels its own Exec operations on Ctrl+C.
+            def builder = new ProcessBuilder(composeCommand() + ['down', '--volumes', '--timeout', '5'])
+                .directory(parameters.deploymentDirectory.get().asFile)
+                .redirectErrorStream(true).redirectOutput(log)
+            builder.environment().putAll(composeEnvironment)
+            def cleanup = builder.start()
+            if (!cleanup.waitFor(60, TimeUnit.SECONDS)) {
+                cleanup.destroyForcibly()
+                LOGGER.warn("Demo shutdown timed out; see ${log}. Run docker compose --project-name pdfas-demo-tunnel down --volumes manually.")
+            } else if (cleanup.exitValue() != 0) {
+                LOGGER.warn("Demo shutdown failed; see ${log}. Run docker compose --project-name pdfas-demo-tunnel down --volumes manually.")
+            }
+        } catch (IOException failure) {
+            LOGGER.warn("Could not stop the demo stack; see ${log}: ${failure.message}")
+        }
+    }
+}
+
+def demoSession = gradle.sharedServices.registerIfAbsent('demoTunnelSession', DemoTunnelSession) {
+    parameters.deploymentDirectory = layout.buildDirectory.dir('demo-deployment')
+    parameters.logFile = layout.buildDirectory.file('tmp/demo-tunnel/cloudflared.log')
+    parameters.port = providers.environmentVariable('PDFAS_PORT').orElse('8080').map { it.toInteger() }
+    parameters.publicUrlTimeoutSeconds = providers.environmentVariable('PDFAS_PUBLIC_URL_TIMEOUT_SECONDS')
+        .orElse('900').map { it.toInteger() }
+}
+def startDemoTunnel = tasks.register('startDemoTunnel') {
+    usesService(demoSession)
+    doLast { demoSession.get().startTunnel() }
+}
+def startDemoTunnelPath = (project.path == ':' ? '' : project.path) + ':startDemoTunnel'
+
+// Ordering alone keeps prepareDemoDeployment independent of Cloudflare, while the launcher starts its tunnel first.
+rootProject.allprojects { otherProject ->
+    otherProject.tasks.configureEach { task ->
+        if (task.path != startDemoTunnelPath && task.name != 'clean') {
+            task.mustRunAfter(startDemoTunnel)
+        }
+    }
+}
+startDemoTunnel.configure {
+    mustRunAfter(rootProject.allprojects.collect { it.tasks.matching { task -> task.name == 'clean' } })
+}
+
+tasks.register('runDemoDeployment', Exec) {
+    group = 'application'
+    description = 'Starts an early Cloudflare tunnel and the demo stack; Ctrl+C shuts down both.'
+    dependsOn(startDemoTunnel, 'prepareDemoDeployment')
+    usesService(demoSession)
+    workingDir(layout.buildDirectory.dir('demo-deployment'))
+    doFirst { environment(demoSession.get().startContainers()) }
+    commandLine(DemoTunnelSession.composeCommand() + ['logs', '--follow', '--no-color', '--tail', '0'])
+}
